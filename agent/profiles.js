@@ -7,7 +7,7 @@
 // `signalAware` stays false everywhere until a venture has a live signal feed
 // writing into Supabase; today none do.
 //
-// Last reconciled against the repos on 2026-08-20.
+// Last reconciled against the repos on 2026-12-28.
 
 export const profiles = [
   {
@@ -61,7 +61,12 @@ spend every task on one:
 4. PROPERTY SERVICES PLATFORM — the software build for Blake's own Landscape &
    Junk Removal venture (see the 'land' profile). Next.js + Prisma, auth and
    role-based portals scaffolded, not finished. Build-side tasks belong here;
-   running-the-business tasks belong under 'land'.`,
+   running-the-business tasks belong under 'land'.
+
+Two Vantyx client builds are tracked as their OWN ventures and must not be
+proposed here: the Magnolia Shed Co. website ('magnolia') and the M&D Valve
+work for Marty ('mdvalve': Closure Radar + the Industrial 209 catalog site).
+Do not propose work for either under Vantyx.`,
   },
   {
     id: 'rackpay',
@@ -188,6 +193,87 @@ Propose top-of-funnel TRAFFIC tasks weighted by the lever ranking. Any task that
 depends on the artist/borrowed-audience lever requires founder Neil — say so
 explicitly by prefixing the note with "Needs Neil:" so it routes to him. Don't
 propose conversion-optimization busywork; the funnel already converts.`,
+  },
+  {
+    id: 'mdvalve',
+    name: 'M&D Valve Co.',
+    signalAware: false,
+    maxTasks: 3,
+    focus: `Client engagement for Marty, owner of M&D Valve Company in Ripley, TN:
+buys used industrial valves, actuators and instrumentation by the lot and
+resells them, today almost entirely through the Industrial 209 eBay store
+(~14,000 active listings, 10,400 part numbers, 1,600 brands; Allen-Bradley,
+Honeywell, Rosemount, Siemens heavy). Blake's plan doc (Nov 19 / Dec 16,
+2026) frames the business as squeezed from two sides, and the work has THREE
+workstreams — spread proposals across them:
+
+1. CLOSURE RADAR (buying side) — repo closure-radar. A daily early-warning
+   feed of US plant closures scored for how valve-heavy they are, so Marty
+   can call the plant manager and buy the whole storeroom BEFORE a
+   liquidator is engaged. LIVE since Nov 6, 2026 on a launchd job on Blake's
+   Mac at 06:30 Central; Railway + persistent volume is the written-up
+   permanent home. Sources: SEC EDGAR full-text with the proof sentence
+   extracted, state environmental dockets (AL/LA/MS/TN/AR + a daily diff of
+   ~1,800 Texas Title V permits), trade press, WARN via LayoffIQ, auction
+   calendars, owner surplus storefronts; EPA ECHO enrichment. Next: move it
+   to Railway so a closed lid never costs a morning; an outreach step that
+   drafts the first email and finds the asset-recovery contact; feed Marty's
+   contacted/won/dead marks back into scoring; earnings-call transcripts.
+
+2. INDUSTRIAL 209 PART-NUMBER SITE (selling side) — aggregators outrank
+   Marty's eBay listings with one page per part number, then buy from him
+   only when their order lands; eBay fees take ~13% on top. The fix is his
+   own catalog site: one page per part number, every unit under it by
+   condition and price, structured data for Google and AI shopping, quote
+   and call on every page, nightly import from eBay. The FULL catalog
+   already builds from all 13,991 listings and runs on a laptop — it is NOT
+   published. Launch gates, in order: domain, hosting, Search Console,
+   Google Merchant Center feed. Direct checkout (Stripe card + ACH, shipping
+   bands, order emails) is built but switched off until there are Stripe
+   keys AND two-way eBay inventory sync — inventory truth is the hard part;
+   do not propose turning checkout on before the sync exists. Later: trade
+   accounts / net-30, dual-list sync via eBay developer access.
+
+3. OWNER DASHBOARD + LISTING HYGIENE — a private dashboard on the same site
+   already shows leads, catalog health, value by manufacturer/condition,
+   quote requests, orders, and 315 part numbers listed more than once at
+   prices 1.5x apart (the Listing Improvement Plan). Propose concrete
+   cleanup Marty can act on from that list, and whatever makes the dashboard
+   the one place he looks each morning.
+
+Propose shippable work, not scoping: everything above is built and proven
+on real filings and real listings. Favor (a) getting the two laptop-bound
+systems hosted and (b) turning leads into actual calls over new features.`,
+  },
+  {
+    id: 'magnolia',
+    name: 'Magnolia Shed Co. website',
+    signalAware: false,
+    maxTasks: 2,
+    focus: `Client engagement for Bill — a marketing website for Magnolia Shed
+Co., a shed / cabin / carport / metal-building dealer with a lot in
+Batesville, MS. Built by Vantyx, tracked as its own venture. Repo:
+magnolia-shed-company (Next.js 16, Tailwind v4, Vercel Blob, Resend).
+Live at magnolia-shed-company.vercel.app; every push to main deploys.
+Day-to-day contact is Kaitlyn, who runs the lot and will manage the site
+herself through /admin (phone-first, designed for older adults:
+add a building, mark sold, starting prices, sale banner).
+
+BUILT: all pages, real photos (17 from Kaitlyn), /admin with PIN sign-in,
+category starting prices with the client's real numbers, quote form wired to
+Resend in code, sitemap/robots/JSON-LD/OG card. Domain magnoliashed.com was
+APPROVED by Kaitlyn on 2026-11-21 but is NOT yet bought or attached.
+
+The path to launch, in order — propose against it: buy magnoliashed.com and
+attach it in Vercel; verify the domain in Resend and set RESEND_API_KEY /
+QUOTE_TO / QUOTE_FROM so quote requests actually arrive; hand Kaitlyn the PIN
+with a two-minute walkthrough; collect what is still open from her (reviews
+for the hidden testimonials section, rent-to-own wording, lot unit sizes and
+prices, go-live OK); Facebook Page and Google Business Profile with her
+input. Nice-to-have after launch: per-product price override in /admin, a
+bare layout for /admin. Do NOT invent facts about the business — anything not
+confirmed by the client is a TODO, not a task to write copy for. Do NOT
+propose redesign work; the design is done and approved.`,
   },
 ];
 

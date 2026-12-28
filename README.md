@@ -8,18 +8,23 @@ Actions** job proposes tasks per venture into an **Inbox** you approve or dismis
 One owner. One database. One repo. No partner hardware, no always-on server.
 
 The ventures: **Pool Room Pro**, **Vantyx**, **Rack Pay**, **Alpha Radar**,
-**Edge Tracker**, **Scout**, **Landscape & Junk Removal**, **Three Chord Bourbon**.
+**Edge Tracker**, **Scout**, **Landscape & Junk Removal**, **Three Chord Bourbon**,
+**M&D Valve Co.** (client work for Marty: Closure Radar + the Industrial 209
+catalog site), **Magnolia Shed Co. website** (client work for Bill).
 
 Some ventures carry more than one build. Vantyx covers the consulting pipeline,
 the practice dashboard, the FieldBook client build, and the property-services
 platform. Pool Room Pro covers both the desktop app and the vendor control
 plane. Rack Pay is its own venture (api + web), adjacent to Pool Room Pro but a
-separate business. Keep that mapping in `agent/profiles.js` when it changes.
+separate business. M&D Valve and the Magnolia Shed site are Vantyx client
+builds tracked as their own ventures so each client's work has its own chip,
+contacts and scoreboard. Keep that mapping in `agent/profiles.js` when it
+changes.
 
 ```
 /index.html                  # the app (GitHub Pages serves this)
 /agent/run.js                # daily task agent (Node, ESM)
-/agent/profiles.js           # the seven venture profiles
+/agent/profiles.js           # the venture profiles (one per chip)
 /agent/package.json
 /.github/workflows/agent.yml # daily cron (+ manual run button)
 /schema.sql                  # Supabase schema — run once in the SQL editor
@@ -115,7 +120,7 @@ Bottom bar → **Add from Claude** → paste a JSON array:
 
 Each item needs `project_id` and `title` (`priority`/`note` optional). They import
 as active to-dos (`source = claude`). Valid `project_id`s:
-`alpha, vantyx, land, tcb, edge, pool, scout, rackpay`.
+`alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia`.
 
 ### Export backup
 Bottom bar → **Export backup** downloads a JSON snapshot. Supabase is the source
@@ -132,8 +137,10 @@ inserts the survivors as `suggested` — which surface in your **Inbox**.
 
 Each venture's daily cap is its `maxTasks` in `agent/profiles.js`, weighted by
 what's actually moving: **Pool Room Pro 4**, **Vantyx 4**, **Rack Pay 3**,
-**Alpha Radar 3**, and 2 each for Edge Tracker, Scout, Landscape, and Three
-Chord Bourbon — 22/day at the ceiling, well under it in practice. If the Inbox
+**Alpha Radar 3**, **M&D Valve 3**, and 2 each for Edge Tracker, Scout,
+Landscape, Three Chord Bourbon, and Magnolia Shed — 27/day at the ceiling, well
+under it in practice. The per-venture cap is editable in the app
+(`venture_settings`); the number in `profiles.js` is only the fallback. If the Inbox
 starts feeling like noise, lower the caps before you lower the standards.
 
 **Run it on demand:** GitHub → **Actions → daily-task-agent → Run workflow**.
@@ -142,7 +149,7 @@ Watch suggestions land in the Inbox within ~2s of the job finishing.
 ---
 
 ## Verifying it works
-- [ ] Schema applied; seven projects seeded; Realtime on `tasks`.
+- [ ] Schema applied; ten projects seeded; Realtime on `tasks`.
 - [ ] App signs in via magic link; session persists on each device.
 - [ ] A change on the phone appears on the Mac within ~2s, no refresh.
 - [ ] Focus / By project / All open / Inbox all work; suggested tasks only show
