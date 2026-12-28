@@ -182,6 +182,10 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .runbtn{ border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:7px;
   padding:5px 10px; font-size:12px; font-weight:600; margin-left:auto; }
 .runbtn:disabled{ color:var(--khaki); }
+.tbtn-edit{ border:none; background:none; padding:0; font:inherit; color:inherit; text-align:left; text-decoration:underline dotted var(--line); text-underline-offset:3px; }
+.tstep{ margin-left:8px; } .tstep button{ width:24px; height:22px; font-size:14px; }
+.taddrow{ border-top:1px solid var(--line); padding-top:8px; }
+.tadd{ border:none; background:none; color:var(--khaki); font-size:12px; text-decoration:underline; padding:0; }
 
 /* ---------- venture note ---------- */
 .vnote{ background:#FFFDF6; border:1px solid var(--line); border-left:3px solid var(--amber);
@@ -771,21 +775,49 @@ function viewPulse(list){
         const left = t.due ? Math.round((new Date(t.due+"T00:00:00") - new Date(new Date().toDateString()))/86400000) : null;
         const tight = left !== null && left < 60 && pct < 40;
         return `<div class="target">
-          <div class="thead"><span class="tlabel">${esc(t.label)}</span>
-            <span class="tnum">${t.current}<small> / ${t.goal} ${esc(t.unit || "")}</small></span></div>
+          <div class="thead"><button class="tlabel tbtn-edit" data-act="tgt" data-id="${t.id}" title="Edit target">${esc(t.label)}</button>
+            <span class="tnum">${t.current}<small> / ${t.goal} ${esc(t.unit || "")}</small></span>
+            <span class="stepper tstep"><button data-act="tgtstep" data-id="${t.id}" data-d="-1" ${Number(t.current) <= 0 ? "disabled" : ""}>−</button><button data-act="tgtstep" data-id="${t.id}" data-d="1">+</button></span></div>
           <div class="tbar"><i style="width:${pct}%;background:${p.color}"></i></div>
           <div class="tfoot ${tight ? "tight" : ""}">${Number(t.goal) - Number(t.current)} to go${
             t.due ? ` · by ${esc(t.due)}${left !== null ? ` · ${left}d left` : ""}` : ""}</div>
-        </div>`; }).join("")}`;
+        </div>`; }).join("")}
+      <div class="taddrow"><button class="tadd" data-act="tgtnew" data-id="${p.id}">+ target</button></div>`;
     wrap.appendChild(el);
   }
   list.appendChild(sec("Venture pulse"));
   list.appendChild(wrap);
   if (!state.targets.length){
     const n = document.createElement("div"); n.className = "commit";
-    n.innerHTML = `No targets set yet. Add one per venture in the <b>targets</b> table and it appears here.`;
+    n.innerHTML = `No targets yet. Tap <b>+ target</b> under a venture to give it a number to chase.`;
     list.appendChild(n);
   }
+}
+
+function sheetTarget(id, projectId){
+  const t = id ? state.targets.find(x => x.id === id) : null;
+  state.sheet = { type:"target", id };
+  const pid = t ? t.project_id : projectId;
+  const p = state.byId[pid] || { name:"" };
+  const v = (k, d = "") => esc(t ? (t[k] ?? d) : d);
+  openSheet(`<h3>${t ? "Edit target" : "New target"} <span class="mini" style="background:${state.byId[pid]?.color || "#8C846F"};vertical-align:middle">${esc(shortName(p))}</span></h3>
+    <div class="sub">The one number this venture is chasing. Shows on Pulse with a bar and a countdown.</div>
+    <div class="field"><label>Label</label><input id="tg-label" value="${v("label")}" placeholder="Doors under contract" autocomplete="off" /></div>
+    <div class="newv" style="margin:0;padding:0;border:none">
+      <div class="two">
+        <div class="field"><label>Current</label><input id="tg-current" type="number" step="any" value="${v("current", "0")}" inputmode="decimal" /></div>
+        <div class="field"><label>Goal</label><input id="tg-goal" type="number" step="any" value="${v("goal", "")}" inputmode="decimal" placeholder="50" /></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Unit</label><input id="tg-unit" value="${v("unit")}" placeholder="doors" autocomplete="off" /></div>
+        <div class="field"><label>By</label><input id="tg-due" type="date" value="${v("due")}" /></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="save" data-act="tgtsave" data-id="${id || ""}" data-pid="${esc(pid)}">${t ? "Save" : "Add target"}</button>
+      ${t ? `<button class="danger" data-act="tgtdel" data-id="${id}">Retire</button>` : `<button class="ghost" data-act="tgtback">Cancel</button>`}
+    </div>
+    ${t ? `<div class="note">Retiring hides it from Pulse; the row is kept. Use the −/+ on Pulse for quick updates.</div>` : ""}`);
 }
 
 function vnoteCard(vid, editing){
@@ -1109,6 +1141,7 @@ async function sheetActivity(){
     edited:   () => `edited`,
     job:      () => `ran a job`,
     account:  () => `updated an account`,
+    target:   () => `moved a target`,
   };
   openSheet(`<h3>Activity</h3><div class="sub">What happened while you were away.</div>` +
     (state.activity.length ? state.activity.map(a => {
@@ -1352,6 +1385,38 @@ document.addEventListener("click", async (e) => {
     a.download = `command-center-${new Date().toISOString().slice(0,10)}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     return toast("Backup downloaded");
+  }
+  if (act === "tgt")     return sheetTarget(id);
+  if (act === "tgtnew")  return sheetTarget(null, id);
+  if (act === "tgtback") { closeSheet(); return; }
+  if (act === "tgtstep"){
+    const t = state.targets.find(x => x.id === id); if (!t) return;
+    const current = Math.max(0, Number(t.current) + Number(btn.dataset.d));
+    const { error } = await sb.from("targets").update({ current }).eq("id", id);
+    if (error) return toast("Could not update: " + error.message);
+    t.current = current; renderList();
+    return toast(`${t.label}: ${current} / ${t.goal}`);
+  }
+  if (act === "tgtsave"){
+    const row = { label: $("tg-label").value.trim(), current: Number($("tg-current").value) || 0, goal: Number($("tg-goal").value),
+      unit: $("tg-unit").value.trim(), due: $("tg-due").value || null };
+    if (!row.label) return toast("Give it a label");
+    if (!(row.goal > 0)) return toast("Goal must be a number above zero");
+    btn.disabled = true;
+    const q = id ? sb.from("targets").update(row).eq("id", id)
+                 : sb.from("targets").insert({ ...row, project_id: btn.dataset.pid, active: true, sort: state.targets.filter(t => t.project_id === btn.dataset.pid).length });
+    const { data, error } = await q.select().single();
+    btn.disabled = false;
+    if (error) return toast("Could not save: " + error.message);
+    const i = state.targets.findIndex(x => x.id === data.id);
+    i === -1 ? state.targets.push(data) : state.targets[i] = data;
+    closeSheet(); renderList(); return toast(id ? "Target saved" : "Target added");
+  }
+  if (act === "tgtdel"){
+    const { error } = await sb.from("targets").update({ active: false }).eq("id", id);
+    if (error) return toast("Could not retire: " + error.message);
+    state.targets = state.targets.filter(x => x.id !== id);
+    closeSheet(); renderList(); return toast("Target retired");
   }
   if (act === "acctnew")  return sheetAccountEdit(null);
   if (act === "acctback") return sheetAccounts();

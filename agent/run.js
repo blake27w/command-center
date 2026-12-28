@@ -141,6 +141,28 @@ async function loadVentures(settings) {
   return out;
 }
 
+// What else the model should know about a venture before it proposes:
+// the standing note (what a partner needs to know before touching it), the
+// scoreboard targets (the number the venture is actually chasing), the people
+// attached to it, and what was finished in the last two weeks (momentum, and
+// a second guard against re-proposing done work). Each read fails soft: a
+// table that is not there yet just contributes nothing.
+async function contextFor(projectId) {
+  const since = new Date(Date.now() - 14 * 86400000).toISOString();
+  const [note, targets, contacts, done] = await Promise.all([
+    supabase.from('venture_notes').select('body').eq('project_id', projectId).maybeSingle(),
+    supabase.from('targets').select('label, current, goal, unit, due').eq('project_id', projectId).eq('active', true).order('sort'),
+    supabase.from('contacts').select('name, role, org').eq('project_id', projectId),
+    supabase.from('tasks').select('title, updated_at').eq('project_id', projectId).eq('status', 'done').gte('updated_at', since).order('updated_at', { ascending: false }).limit(12),
+  ]);
+  return {
+    note:     (note.data?.body || '').trim(),
+    targets:  targets.data || [],
+    contacts: contacts.data || [],
+    done:     (done.data || []).map((t) => t.title),
+  };
+}
+
 // Existing open/suggested titles for one venture.
 //
 // Deliberately NOT filtered by owner. Visibility is per-venture now, so a
@@ -175,7 +197,7 @@ function parseProposals(raw) {
 
 const VALID_PRIORITY = new Set(['high', 'med', 'low']);
 
-async function proposeFor(profile, cap, existingTitles, ventureCount) {
+async function proposeFor(profile, cap, existingTitles, ventureCount, ctx = { note: '', targets: [], contacts: [], done: [] }) {
   const sys = `You are the daily planning agent for "${profile.name}", one of ${ventureCount}
 ventures run by a solo operator. Propose only genuinely useful NEXT tasks.
 
@@ -187,13 +209,32 @@ Do NOT repropose anything already in the existing-tasks list below (including
 near-duplicates / rewordings). Some of those tasks may belong to a partner
 rather than the operator; treat them as taken either way.`;
 
+  const today = new Date().toISOString().slice(0, 10);
+  const targetLines = ctx.targets.map((t) => {
+    const left = t.due ? Math.round((new Date(t.due + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000) : null;
+    return `- ${t.label}: ${t.current} / ${t.goal}${t.unit ? ' ' + t.unit : ''}` +
+           (t.due ? ` by ${t.due}${left !== null ? ` (${left < 0 ? Math.abs(left) + ' days overdue' : left + ' days left'})` : ''}` : '');
+  });
+
   const user = `VENTURE FOCUS:
 ${profile.focus}
-
+${ctx.note ? `
+STANDING NOTE (written by the operator; current state the focus may not reflect):
+${ctx.note}
+` : ''}${targetLines.length ? `
+TARGETS (the numbers this venture is chasing — prefer tasks that move them):
+${targetLines.join('\n')}
+` : ''}${ctx.contacts.length ? `
+PEOPLE ON THIS VENTURE (name them in a task when it depends on them):
+${ctx.contacts.map((c) => `- ${c.name}${c.role ? ` — ${c.role}` : ''}${c.org ? ` (${c.org})` : ''}`).join('\n')}
+` : ''}${ctx.done.length ? `
+FINISHED IN THE LAST 14 DAYS (do not propose these again; build on them):
+${ctx.done.map((t) => `- ${t}`).join('\n')}
+` : ''}
 EXISTING OPEN/SUGGESTED TASKS (do not duplicate these):
 ${existingTitles.length ? existingTitles.map((t) => `- ${t}`).join('\n') : '(none yet)'}
 
-Propose up to ${cap} task(s) now as a JSON array.`;
+Today is ${today}. Propose up to ${cap} task(s) now as a JSON array.`;
 
   const resp = await anthropic.messages.create({
     model: MODEL,
@@ -242,8 +283,8 @@ async function main() {
   for (const profile of enabled) {
     const cap = settings[profile.id]?.max_tasks ?? profile.maxTasks ?? 3;
     try {
-      const existing  = await existingTitlesFor(profile.id);
-      const proposals = await proposeFor(profile, cap, existing, queue.length);
+      const [existing, ctx] = await Promise.all([existingTitlesFor(profile.id), contextFor(profile.id)]);
+      const proposals = await proposeFor(profile, cap, existing, queue.length, ctx);
 
       const rows = [];
       for (const p of proposals) {
