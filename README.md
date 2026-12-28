@@ -22,10 +22,10 @@ contacts and scoreboard. Keep that mapping in `agent/profiles.js` when it
 changes.
 
 ```
-/index.html                  # the original app (GitHub Pages serves this)
-/index-next.html             # the current app: shared workspace, notes, people,
-                             #   targets, recurring, agent settings, device bus.
-                             #   Needs migrations 002+; open it at /index-next.html
+/index.html                  # the app (GitHub Pages serves this): shared workspace,
+                             #   notes, people, targets, recurring, agent settings,
+                             #   device bus. Needs migrations 002+.
+/index-legacy.html           # the original single-owner app, kept for reference
 /agent/run.js                # daily task agent (Node, ESM)
 /agent/profiles.js           # the versioned venture briefs (git default per chip)
 /agent/recurrence.js         # materialises recurring tasks
@@ -119,19 +119,27 @@ your inbox. The session **persists per device**, so you sign in once on the phon
 and once on the Mac. Do this on both.
 
 ### The four views
-- **Focus** — open tasks that are high priority, in progress, or due within 2 days.
-- **By project** — grouped and color-coded by venture.
-- **All open** — every open task, flat, sorted by priority then due date.
+- **Today** — what you have committed to (the ★ on any task pulls it here),
+  anything overdue, and what got finished this week.
+- **Board** — every open task grouped by venture. Pick a venture chip to narrow
+  it, and that venture's **standing note** appears at the top for editing.
 - **Inbox** — the agent's `suggested` tasks. **Accept** moves one into your real
-  list; **Dismiss** deletes it. The badge counts pending suggestions. Suggested
-  tasks appear **only** here until accepted.
+  list, **Accept + Today** also commits it, **Dismiss** deletes it. Select
+  several to triage in one go. Suggested tasks appear **only** here until
+  accepted.
+- **Pulse** — one row per venture: open count, finished this week, when it was
+  last touched (Moving / Steady / Stalling), its scoreboard **targets**, and a
+  **Run agent** button that queues a job for the worker.
 
-Tap a task's **✎** to edit title / venture / priority / status / due / notes, or
-the checkbox to mark it done. The **quick-add bar** is pinned to the bottom: pick
-a venture, type, **Add**.
+Tap a task to open it: title, venture, priority, status, due, note, the contact
+it is about, subtasks and a comment thread. The venture chips filter every view,
+and the search icon searches across all of them. The **quick-add bar** is pinned
+to the bottom: pick a venture, type, **Add**. Its tool row opens **Recurring**,
+**People**, **Agent** (per-venture on/off, cap, focus, add a venture) and
+**Data** (import / export).
 
 ### Add from Claude (paste-import)
-Bottom bar → **Add from Claude** → paste a JSON array:
+Bottom bar → **Data** → paste a JSON array:
 
 ```json
 [{"project_id":"tcb","title":"Call the RNDC rep about Q3 placement","priority":"high","note":""}]
@@ -142,8 +150,9 @@ as active to-dos (`source = claude`). Valid `project_id`s:
 `alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia`.
 
 ### Export backup
-Bottom bar → **Export backup** downloads a JSON snapshot. Supabase is the source
-of truth; this is just peace of mind.
+Bottom bar → **Data** → **Download backup** saves a JSON snapshot of every
+venture, task, note, contact, target and recurrence you can see. Supabase is the
+source of truth; this is just peace of mind.
 
 ---
 
@@ -199,7 +208,7 @@ Watch suggestions land in the Inbox within ~2s of the job finishing.
 ---
 
 ## Adding a venture
-**From the app** (`index-next.html`, after migrations 005 and 007): bottom bar →
+**From the app** (after migrations 005 and 007): bottom bar →
 **Agent** → **Add a venture**. Name, short id, color, daily cap, optional focus.
 It appears as a chip immediately and the agent works it on its next run once it
 has a focus from either the app or `agent/profiles.js`.
@@ -225,7 +234,7 @@ Then, in git, optionally:
 2. `schema.sql` seed block and this README (venture list, valid `project_id`s),
    so a fresh database matches.
 
-Optional: a label in the `SHORT` map in `index.html` / `index-next.html` (it
+Optional: a label in the `SHORT` map in `index.html` (it
 falls back to the first word of the name), a row in `targets` for the
 scoreboard, and any recurrences — see `migrations/004_seed_content.sql` for
 the shape of both.

@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<!-- LEGACY: the original single-owner app, kept for reference. The live app is index.html
+     (formerly index-next.html), which needs migrations 002+. This file is not linked from anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#F2EDE1" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Command Center" />
+<title>Command Center</title>
+
+<!-- PWA: installable home-screen app (relative paths work under the /command-center/ Pages subpath) -->
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+<!-- Fonts: Fraunces (display), Archivo (UI), JetBrains Mono (counts/dates) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+:root{
+  --paper:#F2EDE1; --surface:#FBF8F0; --ink:#211D17; --khaki:#8C846F;
+  --line:#DAD2BF; --amber:#C0792A; --gold:#B0863A; --oxblood:#80332E; --green:#4F6B3E;
+  --shadow: 0 1px 0 rgba(33,29,23,.04), 0 6px 18px rgba(33,29,23,.05);
+}
+*{ box-sizing:border-box; }
+/* Make `hidden` authoritative — author display rules would otherwise override UA [hidden]. */
+[hidden]{ display:none !important; }
+html,body{ margin:0; padding:0; }
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:'Archivo', system-ui, sans-serif; font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.mono{ font-family:'JetBrains Mono', ui-monospace, monospace; }
+button{ font-family:inherit; cursor:pointer; }
+:focus-visible{ outline:2.5px solid var(--amber); outline-offset:2px; border-radius:6px; }
+
+/* ---------- layout ---------- */
+.app{ max-width:760px; margin:0 auto; min-height:100dvh; display:flex; flex-direction:column;
+  padding-bottom:118px; /* room for quick-add bar */ }
+header.top{
+  position:sticky; top:0; z-index:20; background:var(--paper);
+  border-bottom:1px solid var(--line); padding:14px 16px 0;
+}
+.brand{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.brand h1{ font-family:'Fraunces',serif; font-weight:600; font-size:22px; margin:0; letter-spacing:-.01em; }
+.brand .who{ font-size:11px; color:var(--khaki); white-space:nowrap; }
+.brand .who button{ background:none; border:none; color:var(--khaki); text-decoration:underline; padding:0 0 0 8px; font-size:11px; }
+
+/* view tabs */
+nav.tabs{ display:flex; gap:4px; margin-top:10px; }
+nav.tabs button{
+  border:none; background:none; padding:8px 10px 10px; font-size:14px; font-weight:600;
+  color:var(--khaki); border-bottom:2.5px solid transparent; white-space:nowrap;
+}
+nav.tabs button.active{ color:var(--ink); border-bottom-color:var(--oxblood); }
+.badge{
+  display:inline-block; min-width:18px; padding:1px 5px; margin-left:6px; border-radius:9px;
+  background:var(--oxblood); color:#fff; font-size:11px; font-weight:600; text-align:center;
+  font-family:'JetBrains Mono',monospace; vertical-align:middle;
+}
+.badge.zero{ background:var(--line); color:var(--khaki); }
+
+/* venture filter chips */
+.ventures{ display:flex; gap:6px; margin-top:10px; padding-bottom:11px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.ventures::-webkit-scrollbar{ display:none; }
+.chip{ flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:20px;
+  border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:13px; font-weight:600; white-space:nowrap; }
+.chip .cdot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+.chip .ccount{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--khaki); }
+.chip.active{ color:#fff; border-color:transparent; }
+.chip.active .ccount{ color:rgba(255,255,255,.85); }
+.chip.dim{ opacity:.5; }
+
+main{ padding:12px 14px 0; flex:1; }
+
+/* group header (shown only when venture filter = All) */
+.group-h{ font-family:'Fraunces',serif; font-weight:600; font-size:14px; margin:16px 2px 7px;
+  display:flex; align-items:center; gap:8px; color:var(--ink); }
+.group-h .dot{ width:9px; height:9px; border-radius:3px; display:inline-block; }
+.group-h .count{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--khaki); font-weight:500; }
+
+/* ---------- task card (denser) ---------- */
+.card{
+  background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--khaki);
+  border-radius:10px; padding:9px 10px 9px 11px; margin:6px 0; box-shadow:var(--shadow);
+  display:flex; align-items:flex-start; gap:10px;
+}
+.card.doing{ background:#FCF6E8; }
+.check{
+  flex:0 0 auto; width:21px; height:21px; margin-top:1px; border-radius:6px; border:1.5px solid #C9BFA6;
+  background:var(--paper); display:grid; place-items:center; color:transparent; font-size:13px; padding:0;
+}
+.card.done .check{ background:var(--green); border-color:var(--green); color:#fff; }
+.card.done .t{ text-decoration:line-through; color:var(--khaki); }
+.card .body{ flex:1; min-width:0; cursor:pointer; }
+.card .t{ font-weight:600; font-size:14.5px; line-height:1.32; word-wrap:break-word; }
+.card .note{ color:var(--khaki); font-size:12.5px; margin-top:2px;
+  display:-webkit-box; -webkit-line-clamp:1; line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+.card .sub{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:5px;
+  font-size:11px; color:var(--khaki); font-family:'JetBrains Mono',monospace; }
+.sub .sv.due.soon{ color:var(--oxblood); font-weight:600; }
+.sub .sv.src{ font-style:italic; }
+.sub .dotsep{ opacity:.45; }
+
+/* right-side inline controls */
+.ctrls{ display:flex; align-items:center; gap:6px; flex:0 0 auto; align-self:center; }
+.prio{ font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; padding:4px 9px;
+  border-radius:20px; border:1px solid var(--line); background:var(--paper); color:var(--khaki); line-height:1; }
+.prio.high{ color:#fff; background:var(--oxblood); border-color:var(--oxblood); }
+.prio.med{ color:var(--ink); background:#F3E7CF; border-color:#E7D5AE; }
+.prio.low{ color:var(--khaki); }
+.startbtn{ width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--paper);
+  color:var(--khaki); font-size:11px; display:grid; place-items:center; line-height:1; }
+.startbtn.on{ background:var(--gold); border-color:var(--gold); color:#fff; }
+.startbtn .ico{ display:block; }
+
+/* ---------- inbox suggestion card ---------- */
+.card.sug .body{ cursor:default; }
+.card.sug .note{ -webkit-line-clamp:2; line-clamp:2; }
+.sugbtns{ display:flex; gap:6px; align-self:center; flex:0 0 auto; }
+.ib{ width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--paper);
+  font-size:15px; display:grid; place-items:center; color:var(--ink); }
+.ib.accept{ background:var(--green); border-color:var(--green); color:#fff; }
+.ib.dismiss{ color:var(--oxblood); border-color:#E0C2BD; }
+.prio2{ font-weight:600; }
+.prio2.high{ color:var(--oxblood); }
+.prio2.med{ color:var(--gold); }
+
+.empty{ text-align:center; color:var(--khaki); padding:48px 20px; }
+.empty .big{ font-family:'Fraunces',serif; font-size:18px; color:var(--ink); margin-bottom:4px; }
+
+/* ---------- quick-add bar ---------- */
+.quickbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  background:var(--surface); border-top:1px solid var(--line);
+  padding:9px 14px calc(9px + env(safe-area-inset-bottom)); box-shadow:0 -6px 22px rgba(33,29,23,.07);
+}
+.quickbar .row{ max-width:760px; margin:0 auto; display:flex; gap:8px; align-items:center; }
+.quickbar select{
+  flex:0 0 auto; border:1px solid var(--line); background:var(--paper); color:var(--ink);
+  border-radius:9px; padding:11px 8px; font-size:13px; font-weight:600; max-width:34vw; }
+.quickbar input{
+  flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink);
+  border-radius:9px; padding:12px 12px; font-size:15px; }
+.quickbar .add{ flex:0 0 auto; border:none; background:var(--oxblood); color:#fff; font-weight:700;
+  border-radius:9px; padding:12px 16px; font-size:15px; }
+.quickbar .add:disabled{ opacity:.45; }
+.quickbar .tools{ max-width:760px; margin:7px auto 0; display:flex; gap:16px; }
+.quickbar .tools button{ background:none; border:none; color:var(--khaki); font-size:12px; text-decoration:underline; padding:0; }
+
+/* ---------- modal / bottom sheet ---------- */
+.scrim{ position:fixed; inset:0; background:rgba(33,29,23,.4); z-index:40; display:none; }
+.scrim.open{ display:block; }
+.sheet{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:0; z-index:50; width:100%; max-width:560px;
+  background:var(--surface); border:1px solid var(--line); border-bottom:none;
+  border-radius:18px 18px 0 0; padding:18px 18px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -12px 40px rgba(33,29,23,.22); display:none; max-height:90dvh; overflow:auto;
+}
+.sheet.open{ display:block; }
+.sheet h3{ font-family:'Fraunces',serif; font-weight:600; margin:2px 0 14px; font-size:19px; }
+.field{ margin-bottom:13px; }
+.field label{ display:block; font-size:12px; font-weight:600; color:var(--khaki); text-transform:uppercase; letter-spacing:.04em; margin-bottom:5px; }
+.field input, .field textarea, .field select{
+  width:100%; border:1px solid var(--line); background:var(--paper); color:var(--ink);
+  border-radius:9px; padding:11px 12px; font-size:15px; font-family:inherit; }
+.field textarea{ resize:vertical; min-height:64px; }
+.seg{ display:flex; gap:6px; flex-wrap:wrap; }
+.seg button{ flex:1; min-width:64px; border:1px solid var(--line); background:var(--paper); color:var(--khaki);
+  border-radius:9px; padding:9px; font-size:13px; font-weight:600; }
+.seg button.on{ background:var(--ink); color:var(--surface); border-color:var(--ink); }
+.sheet .actions{ display:flex; gap:10px; margin-top:18px; }
+.sheet .actions .save{ flex:1; border:none; background:var(--oxblood); color:#fff; font-weight:700; border-radius:10px; padding:13px; font-size:15px; }
+.sheet .actions .del{ border:1px solid #E0C2BD; background:var(--paper); color:var(--oxblood); font-weight:600; border-radius:10px; padding:13px 16px; }
+.hint{ font-size:12px; color:var(--khaki); margin-top:6px; }
+
+/* ---------- sign-in ---------- */
+.signin{ min-height:100dvh; display:grid; place-items:center; padding:24px; }
+.signin .box{ width:100%; max-width:380px; text-align:center; }
+.signin h1{ font-family:'Fraunces',serif; font-weight:600; font-size:34px; margin:0 0 6px; letter-spacing:-.01em; }
+.signin p{ color:var(--khaki); margin:0 0 22px; }
+.signin input{ width:100%; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+  border-radius:10px; padding:14px; font-size:16px; text-align:center; }
+.signin button{ width:100%; margin-top:10px; border:none; background:var(--oxblood); color:#fff; font-weight:700;
+  border-radius:10px; padding:14px; font-size:16px; }
+.signin .msg{ margin-top:14px; font-size:14px; min-height:20px; }
+.signin .msg.ok{ color:var(--green); }
+.signin .msg.err{ color:var(--oxblood); }
+
+.toast{ position:fixed; left:50%; bottom:128px; transform:translateX(-50%) translateY(20px);
+  background:var(--ink); color:var(--surface); padding:10px 16px; border-radius:24px; font-size:14px;
+  z-index:60; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:var(--shadow); }
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+@media (max-width:420px){
+  .brand h1{ font-size:21px; }
+  .quickbar select{ max-width:36vw; }
+}
+@media (prefers-reduced-motion: reduce){
+  *{ transition:none !important; animation:none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== sign-in (shown when no session) ===== -->
+<div id="signin" class="signin" hidden>
+  <div class="box">
+    <h1>Command Center</h1>
+    <p>One owner. One database. Every venture.</p>
+    <form id="signin-form">
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required />
+      <button type="submit" id="send-link">Send magic link</button>
+    </form>
+    <div id="signin-msg" class="msg" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- ===== app (shown when signed in) ===== -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="brand">
+      <h1>Command Center</h1>
+      <div class="who"><span id="who-email" class="mono"></span><button id="signout" type="button">sign out</button></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button data-view="focus" class="active" role="tab">Focus</button>
+      <button data-view="all" role="tab">All</button>
+      <button data-view="inbox" role="tab">Inbox<span id="inbox-badge" class="badge zero">0</span></button>
+    </nav>
+    <div id="ventures" class="ventures" aria-label="Filter by venture"></div>
+  </header>
+
+  <main id="list" aria-live="polite"></main>
+</div>
+
+<!-- ===== quick-add bar ===== -->
+<div id="quickbar" class="quickbar" hidden>
+  <div class="row">
+    <select id="qa-project" aria-label="Venture"></select>
+    <input id="qa-title" type="text" placeholder="Add a task…" autocomplete="off" />
+    <button class="add" id="qa-add" disabled>Add</button>
+  </div>
+  <div class="tools">
+    <button id="open-claude" type="button">Add from Claude</button>
+    <button id="export" type="button">Export backup</button>
+  </div>
+</div>
+
+<!-- ===== edit sheet ===== -->
+<div id="scrim" class="scrim"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <h3 id="sheet-title">Edit task</h3>
+  <div class="field">
+    <label for="ed-title">Title</label>
+    <input id="ed-title" type="text" />
+  </div>
+  <div class="field">
+    <label for="ed-project">Venture</label>
+    <select id="ed-project"></select>
+  </div>
+  <div class="field">
+    <label>Priority</label>
+    <div class="seg" id="ed-priority">
+      <button type="button" data-v="high">High</button>
+      <button type="button" data-v="med">Med</button>
+      <button type="button" data-v="low">Low</button>
+    </div>
+  </div>
+  <div class="field">
+    <label>Status</label>
+    <div class="seg" id="ed-status">
+      <button type="button" data-v="todo">To do</button>
+      <button type="button" data-v="doing">Doing</button>
+      <button type="button" data-v="done">Done</button>
+    </div>
+  </div>
+  <div class="field">
+    <label for="ed-due">Due</label>
+    <input id="ed-due" type="date" />
+  </div>
+  <div class="field">
+    <label for="ed-note">Notes</label>
+    <textarea id="ed-note"></textarea>
+  </div>
+  <div class="actions">
+    <button class="del" id="ed-del" type="button">Delete</button>
+    <button class="save" id="ed-save" type="button">Save</button>
+  </div>
+</div>
+
+<!-- ===== Claude import sheet ===== -->
+<div id="claude-scrim" class="scrim"></div>
+<div id="claude-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="claude-title">
+  <h3 id="claude-title">Add from Claude</h3>
+  <div class="field">
+    <label for="claude-json">Paste a JSON array of tasks</label>
+    <textarea id="claude-json" style="min-height:150px;" placeholder='[{"project_id":"tcb","title":"Call the RNDC rep about Q3 placement","priority":"high","note":""}]'></textarea>
+    <div class="hint">Each item needs <span class="mono">project_id</span> and <span class="mono">title</span>; <span class="mono">priority</span> and <span class="mono">note</span> are optional. They import as active to-dos.</div>
+  </div>
+  <div class="actions">
+    <button class="del" id="claude-cancel" type="button">Cancel</button>
+    <button class="save" id="claude-import" type="button">Import</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===========================================================================
+   CONFIG — Supabase URL + publishable key. Both are SAFE in the client: RLS
+   gates every row to the signed-in owner. The secret key NEVER goes here.
+   =========================================================================== */
+const SUPABASE_URL      = "https://xlhiqdloztedxdwappdm.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_henYwMuQuiLxQKtM8ABAZQ_44zlh-q_";  // publishable key — safe in client under RLS
+
+/* ===========================================================================
+   Setup guard — runs BEFORE we touch the Supabase client.
+   =========================================================================== */
+function showSetupScreen(msg) {
+  document.body.innerHTML =
+    '<div class="signin"><div class="box"><h1>Almost there</h1><p>' + msg + '</p></div></div>';
+}
+const CONFIG_MISSING = SUPABASE_URL.startsWith("__") || SUPABASE_ANON_KEY.startsWith("__");
+const CDN_MISSING = !(window.supabase && window.supabase.createClient);
+
+/* ===========================================================================
+   State
+   =========================================================================== */
+const sb = CONFIG_MISSING || CDN_MISSING
+  ? null
+  : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+
+const PRIORITY_ORDER = { high: 0, med: 1, low: 2 };
+const PR_LABEL = { high: "High", med: "Med", low: "Low" };
+const PR_NEXT  = { high: "med", med: "low", low: "high" };
+// short labels for the seven known ventures (fallback: first word)
+const SHORT = { alpha:"Alpha", vantyx:"Vantyx", land:"Land", tcb:"TCB", edge:"Edge", pool:"Pool", scout:"Scout", rackpay:"RackPay", mdvalve:"M&D Valve", magnolia:"Magnolia" };
+
+const state = {
+  session: null,
+  projects: [],
+  projectsById: {},
+  tasks: [],
+  view: "focus",       // focus | all | inbox
+  venture: "all",      // all | <project_id>
+  editingId: null,
+  channel: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+/* ===========================================================================
+   Boot / auth
+   =========================================================================== */
+async function boot() {
+  if (CONFIG_MISSING) {
+    showSetupScreen('Open <b>index-legacy.html</b> and paste your Supabase URL and anon key into the CONFIG block near the top of the script, then reload.');
+    return;
+  }
+  if (CDN_MISSING) {
+    showSetupScreen('The Supabase client failed to load (no network, or a blocked CDN). Check your connection and reload.');
+    return;
+  }
+  const { data } = await sb.auth.getSession();
+  state.session = data.session;
+  wireAuthUI();
+  sb.auth.onAuthStateChange((_e, session) => {
+    const was = !!state.session;
+    state.session = session;
+    if (!!session !== was) render();
+  });
+  await render();
+}
+
+function wireAuthUI() {
+  $("signin-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("email").value.trim();
+    const msg = $("signin-msg");
+    if (!email) return;
+    $("send-link").disabled = true;
+    msg.className = "msg"; msg.textContent = "Sending…";
+    const { error } = await sb.auth.signInWithOtp({
+      email, options: { emailRedirectTo: window.location.href.split("#")[0] },
+    });
+    $("send-link").disabled = false;
+    if (error) { msg.className = "msg err"; msg.textContent = error.message; }
+    else { msg.className = "msg ok"; msg.textContent = "Check your email for the sign-in link."; }
+  });
+  $("signout").addEventListener("click", async () => { await sb.auth.signOut(); });
+}
+
+/* ===========================================================================
+   Render top-level
+   =========================================================================== */
+async function render() {
+  const signedIn = !!state.session;
+  $("signin").hidden = signedIn;
+  $("app").hidden = !signedIn;
+  $("quickbar").hidden = !signedIn;
+  if (!signedIn) { teardownRealtime(); return; }
+
+  $("who-email").textContent = state.session.user.email || "";
+  if (state.projects.length === 0) await loadAll();
+  setupRealtime();
+  renderList();
+}
+
+async function loadAll() {
+  const [{ data: projects, error: pe }, { data: tasks, error: te }] = await Promise.all([
+    sb.from("projects").select("*").order("sort", { ascending: true }),
+    sb.from("tasks").select("*"),
+  ]);
+  if (pe) toast("Could not load projects: " + pe.message);
+  if (te) toast("Could not load tasks: " + te.message);
+  state.projects = projects || [];
+  state.projectsById = Object.fromEntries(state.projects.map((p) => [p.id, p]));
+  state.tasks = tasks || [];
+  fillProjectSelects();
+  syncQuickAddVenture();
+}
+
+/* ===========================================================================
+   Realtime
+   =========================================================================== */
+function setupRealtime() {
+  if (state.channel) return;
+  state.channel = sb
+    .channel("tasks-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, (payload) => {
+      const { eventType, new: row, old } = payload;
+      if (eventType === "INSERT" || eventType === "UPDATE") upsertTask(row);
+      else if (eventType === "DELETE") state.tasks = state.tasks.filter((t) => t.id !== old.id);
+      renderList();
+    })
+    .subscribe();
+}
+function teardownRealtime() {
+  if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+}
+function upsertTask(row) {
+  const i = state.tasks.findIndex((t) => t.id === row.id);
+  if (i === -1) state.tasks.push(row); else state.tasks[i] = row;
+}
+
+/* ===========================================================================
+   Views
+   =========================================================================== */
+function isOpen(t) { return t.status === "todo" || t.status === "doing"; }
+function dueSoon(t, days = 2) {
+  if (!t.due) return false;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const d = new Date(t.due + "T00:00:00");
+  return (d - today) / 86400000 <= days;
+}
+function sortTasks(arr) {
+  return arr.slice().sort((a, b) => {
+    const pa = PRIORITY_ORDER[a.priority] ?? 1, pb = PRIORITY_ORDER[b.priority] ?? 1;
+    if (pa !== pb) return pa - pb;
+    const da = a.due || "9999-99-99", db = b.due || "9999-99-99";
+    if (da !== db) return da < db ? -1 : 1;
+    return (a.created_at || "") < (b.created_at || "") ? -1 : 1;
+  });
+}
+
+// the candidate set for the current VIEW (before venture filtering)
+function candidatesForView() {
+  if (state.view === "inbox") return state.tasks.filter((t) => t.status === "suggested");
+  const open = state.tasks.filter(isOpen);
+  if (state.view === "focus")
+    return open.filter((t) => t.priority === "high" || t.status === "doing" || dueSoon(t, 2));
+  return open;
+}
+
+function renderList() {
+  // view tabs
+  document.querySelectorAll("nav.tabs button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === state.view));
+
+  // inbox badge always reflects total suggestions
+  const suggested = state.tasks.filter((t) => t.status === "suggested");
+  $("inbox-badge").textContent = suggested.length;
+  $("inbox-badge").classList.toggle("zero", suggested.length === 0);
+
+  const candidates = candidatesForView();
+  renderVentureChips(candidates);
+
+  const visible = state.venture === "all"
+    ? candidates
+    : candidates.filter((t) => t.project_id === state.venture);
+
+  const list = $("list");
+  list.innerHTML = "";
+
+  if (!visible.length) { renderEmptyFor(list); return; }
+
+  const makeCard = state.view === "inbox" ? suggestionCard : taskCard;
+  if (state.venture === "all") {
+    for (const p of state.projects) {
+      const group = sortTasks(visible.filter((t) => t.project_id === p.id));
+      if (!group.length) continue;
+      list.appendChild(groupHeader(p, group.length));
+      group.forEach((t) => list.appendChild(makeCard(t)));
+    }
+  } else {
+    sortTasks(visible).forEach((t) => list.appendChild(makeCard(t)));
+  }
+}
+
+function renderVentureChips(candidates) {
+  const counts = {};
+  for (const t of candidates) counts[t.project_id] = (counts[t.project_id] || 0) + 1;
+  const bar = $("ventures");
+  let html = chipHtml("all", "All", candidates.length, "#211D17", state.venture === "all", true);
+  for (const p of state.projects)
+    html += chipHtml(p.id, shortName(p), counts[p.id] || 0, p.color, state.venture === p.id, false);
+  bar.innerHTML = html;
+  bar.querySelectorAll(".chip").forEach((c) =>
+    c.addEventListener("click", () => {
+      const v = c.dataset.v;
+      state.venture = (v !== "all" && state.venture === v) ? "all" : v;  // tap active chip → back to All
+      syncQuickAddVenture();
+      renderList();
+    }));
+}
+function chipHtml(id, label, count, color, active, isAll) {
+  const style = active ? `style="background:${color}"` : "";
+  const dot = (active || isAll) ? "" : `<span class="cdot" style="background:${color}"></span>`;
+  const dim = (!active && count === 0) ? " dim" : "";
+  return `<button class="chip ${active ? "active" : ""}${dim}" data-v="${id}" ${style}>${dot}${escapeHtml(label)}<span class="ccount">${count}</span></button>`;
+}
+
+function groupHeader(p, n) {
+  const h = document.createElement("div");
+  h.className = "group-h";
+  h.innerHTML = `<span class="dot" style="background:${p.color}"></span>${escapeHtml(p.name)}<span class="count">${n}</span>`;
+  return h;
+}
+
+function renderEmptyFor(list) {
+  const venLabel = state.venture === "all" ? "" : ` for ${escapeHtml(shortName(state.projectsById[state.venture] || {name:""}))}`;
+  const msg = state.view === "inbox"
+    ? ["Inbox zero", `No suggestions waiting${venLabel}. The daily agent drops new ones here each morning.`]
+    : state.view === "focus"
+      ? ["Nothing urgent", `No high-priority, in-progress, or soon-due tasks${venLabel}. Breathe.`]
+      : ["All clear", `No open tasks${venLabel}. Add one below.`];
+  const e = document.createElement("div");
+  e.className = "empty";
+  e.innerHTML = `<div class="big">${escapeHtml(msg[0])}</div><div>${escapeHtml(msg[1])}</div>`;
+  list.appendChild(e);
+}
+
+function taskCard(t) {
+  const p = state.projectsById[t.project_id];
+  const el = document.createElement("div");
+  el.className = "card" + (t.status === "done" ? " done" : "") + (t.status === "doing" ? " doing" : "");
+  el.style.borderLeftColor = p ? p.color : "var(--khaki)";
+
+  // venture is already conveyed by the group header / active chip, so it's omitted here
+  const sub = [];
+  if (t.due) sub.push(`<span class="sv due ${dueSoon(t, 2) ? "soon" : ""}">${fmtDue(t.due)}</span>`);
+  if (t.source && t.source !== "manual") sub.push(`<span class="sv src">${t.source}</span>`);
+
+  el.innerHTML = `
+    <button class="check" aria-label="Mark done">${t.status === "done" ? "✓" : ""}</button>
+    <div class="body">
+      <div class="t">${escapeHtml(t.title)}</div>
+      ${t.note ? `<div class="note">${escapeHtml(t.note)}</div>` : ""}
+      ${sub.length ? `<div class="sub">${sub.join('<span class="dotsep">·</span>')}</div>` : ""}
+    </div>
+    <div class="ctrls">
+      <button class="prio ${t.priority}" title="Priority — tap to cycle" aria-label="Priority ${t.priority}, tap to change">${PR_LABEL[t.priority] || "Med"}</button>
+      <button class="startbtn ${t.status === "doing" ? "on" : ""}" title="${t.status === "doing" ? "In progress — tap to stop" : "Tap to start"}" aria-label="${t.status === "doing" ? "Stop" : "Start"}"><span class="ico">${t.status === "doing" ? "❚❚" : "▶"}</span></button>
+    </div>`;
+
+  el.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); toggleDone(t); });
+  el.querySelector(".prio").addEventListener("click", (e) => { e.stopPropagation(); cyclePriority(t); });
+  el.querySelector(".startbtn").addEventListener("click", (e) => { e.stopPropagation(); toggleDoing(t); });
+  el.querySelector(".body").addEventListener("click", () => openEdit(t));
+  return el;
+}
+
+function suggestionCard(t) {
+  const p = state.projectsById[t.project_id];
+  const el = document.createElement("div");
+  el.className = "card sug";
+  el.style.borderLeftColor = p ? p.color : "var(--khaki)";
+  const sub = [`<span class="sv prio2 ${t.priority}">${t.priority}</span>`];
+  el.innerHTML = `
+    <div class="body">
+      <div class="t">${escapeHtml(t.title)}</div>
+      ${t.note ? `<div class="note">${escapeHtml(t.note)}</div>` : ""}
+      <div class="sub">${sub.join('<span class="dotsep">·</span>')}</div>
+    </div>
+    <div class="sugbtns">
+      <button class="ib accept" title="Accept" aria-label="Accept">✓</button>
+      <button class="ib dismiss" title="Dismiss" aria-label="Dismiss">✕</button>
+    </div>`;
+  el.querySelector(".accept").addEventListener("click", () => acceptSuggestion(t));
+  el.querySelector(".dismiss").addEventListener("click", () => dismissSuggestion(t));
+  return el;
+}
+
+/* ===========================================================================
+   Mutations
+   =========================================================================== */
+async function toggleDone(t) { await updateTask(t.id, { status: t.status === "done" ? "todo" : "done" }); }
+function cyclePriority(t) { updateTask(t.id, { priority: PR_NEXT[t.priority] || "high" }); }
+function toggleDoing(t) { updateTask(t.id, { status: t.status === "doing" ? "todo" : "doing" }); }
+
+async function acceptSuggestion(t) { await updateTask(t.id, { status: "todo" }); toast("Accepted"); }
+async function dismissSuggestion(t) {
+  state.tasks = state.tasks.filter((x) => x.id !== t.id);
+  renderList();
+  const { error } = await sb.from("tasks").delete().eq("id", t.id);
+  if (error) toast("Dismiss failed: " + error.message);
+}
+
+async function updateTask(id, patch) {
+  const i = state.tasks.findIndex((t) => t.id === id);
+  if (i !== -1) { state.tasks[i] = { ...state.tasks[i], ...patch }; renderList(); }
+  const { error } = await sb.from("tasks").update(patch).eq("id", id);
+  if (error) { toast("Save failed: " + error.message); await loadAll(); renderList(); }
+}
+
+async function addTask(projectId, title) {
+  const row = { project_id: projectId, title: title.trim(), priority: "med", status: "todo", source: "manual" };
+  const { data, error } = await sb.from("tasks").insert(row).select().single();
+  if (error) { toast("Add failed: " + error.message); return; }
+  upsertTask(data); renderList();
+}
+
+/* ===========================================================================
+   Quick-add
+   =========================================================================== */
+function fillProjectSelects() {
+  const opts = state.projects.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  $("qa-project").innerHTML = opts;
+  $("ed-project").innerHTML = opts;
+}
+function syncQuickAddVenture() {
+  if (state.venture !== "all" && $("qa-project")) $("qa-project").value = state.venture;
+}
+function wireQuickAdd() {
+  const title = $("qa-title"), add = $("qa-add");
+  title.addEventListener("input", () => { add.disabled = !title.value.trim(); });
+  function submit() {
+    const v = title.value.trim();
+    if (!v) return;
+    addTask($("qa-project").value, v);
+    title.value = ""; add.disabled = true;
+  }
+  add.addEventListener("click", submit);
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+}
+
+/* ===========================================================================
+   Edit sheet
+   =========================================================================== */
+function openEdit(t) {
+  state.editingId = t.id;
+  $("ed-title").value = t.title;
+  $("ed-project").value = t.project_id;
+  $("ed-due").value = t.due || "";
+  $("ed-note").value = t.note || "";
+  setSeg("ed-priority", t.priority);
+  setSeg("ed-status", t.status === "suggested" ? "todo" : t.status);
+  openSheet("sheet", "scrim");
+}
+function setSeg(groupId, val) {
+  document.querySelectorAll(`#${groupId} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === val));
+}
+function getSeg(groupId) {
+  const on = document.querySelector(`#${groupId} button.on`);
+  return on ? on.dataset.v : null;
+}
+function wireEditSheet() {
+  ["ed-priority", "ed-status"].forEach((g) =>
+    $(g).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSeg(g, b.dataset.v); }));
+  $("ed-save").addEventListener("click", async () => {
+    const patch = {
+      title: $("ed-title").value.trim(),
+      project_id: $("ed-project").value,
+      due: $("ed-due").value || null,
+      note: $("ed-note").value,
+      priority: getSeg("ed-priority") || "med",
+      status: getSeg("ed-status") || "todo",
+    };
+    if (!patch.title) { toast("Title can't be empty"); return; }
+    await updateTask(state.editingId, patch);
+    closeSheet("sheet", "scrim");
+  });
+  $("ed-del").addEventListener("click", async () => {
+    const id = state.editingId;
+    state.tasks = state.tasks.filter((t) => t.id !== id);
+    renderList(); closeSheet("sheet", "scrim");
+    const { error } = await sb.from("tasks").delete().eq("id", id);
+    if (error) toast("Delete failed: " + error.message);
+  });
+  $("scrim").addEventListener("click", () => closeSheet("sheet", "scrim"));
+}
+
+/* ===========================================================================
+   Claude merge-import
+   =========================================================================== */
+function wireClaudeImport() {
+  $("open-claude").addEventListener("click", () => { $("claude-json").value = ""; openSheet("claude-sheet", "claude-scrim"); });
+  $("claude-cancel").addEventListener("click", () => closeSheet("claude-sheet", "claude-scrim"));
+  $("claude-scrim").addEventListener("click", () => closeSheet("claude-sheet", "claude-scrim"));
+  $("claude-import").addEventListener("click", async () => {
+    let arr;
+    try { arr = JSON.parse($("claude-json").value); }
+    catch (e) { toast("That isn't valid JSON"); return; }
+    if (!Array.isArray(arr)) { toast("Expected a JSON array"); return; }
+    const rows = [];
+    for (const it of arr) {
+      if (!it || !it.title || !it.project_id) continue;
+      if (!state.projectsById[it.project_id]) { toast(`Unknown project_id "${it.project_id}"`); return; }
+      rows.push({
+        project_id: it.project_id,
+        title: String(it.title).trim(),
+        priority: ["high", "med", "low"].includes(it.priority) ? it.priority : "med",
+        note: it.note ? String(it.note) : "",
+        status: "todo", source: "claude",
+      });
+    }
+    if (!rows.length) { toast("Nothing valid to import"); return; }
+    const { data, error } = await sb.from("tasks").insert(rows).select();
+    if (error) { toast("Import failed: " + error.message); return; }
+    (data || []).forEach(upsertTask);
+    renderList();
+    closeSheet("claude-sheet", "claude-scrim");
+    toast(`Imported ${rows.length} task${rows.length > 1 ? "s" : ""}`);
+  });
+}
+
+/* ===========================================================================
+   Export backup
+   =========================================================================== */
+function wireExport() {
+  $("export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), projects: state.projects, tasks: state.tasks }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "command-center-backup.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+
+/* ===========================================================================
+   Tabs + sheet plumbing + utils
+   =========================================================================== */
+function wireTabs() {
+  document.querySelectorAll("nav.tabs button").forEach((b) =>
+    b.addEventListener("click", () => { state.view = b.dataset.view; renderList(); }));
+}
+function openSheet(sheetId, scrimId) { $(scrimId).classList.add("open"); $(sheetId).classList.add("open"); }
+function closeSheet(sheetId, scrimId) { $(scrimId).classList.remove("open"); $(sheetId).classList.remove("open"); }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function shortName(p) { return SHORT[p.id] || (p.name || "").split(/\s|&/)[0]; }
+function fmtDue(d) {
+  const date = new Date(d + "T00:00:00");
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((date - today) / 86400000);
+  if (diff === 0) return "today";
+  if (diff === 1) return "tomorrow";
+  if (diff === -1) return "yesterday";
+  if (diff < 0) return `${-diff}d overdue`;
+  if (diff < 7) return `in ${diff}d`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ===========================================================================
+   Go
+   =========================================================================== */
+wireTabs(); wireQuickAdd(); wireEditSheet(); wireClaudeImport(); wireExport();
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeSheet("sheet", "scrim"); closeSheet("claude-sheet", "claude-scrim"); }
+});
+boot();
+
+/* Service worker — instant launch + offline shell, network-first for the doc. */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>

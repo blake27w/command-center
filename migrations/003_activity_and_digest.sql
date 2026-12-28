@@ -14,7 +14,7 @@
 --
 -- Here it moves into triggers on the tables themselves. Every path that
 -- changes a task now produces the same activity row, and the app stops
--- writing them by hand (index-next.html is updated to match — if you run this
+-- writing them by hand (index.html — index-next.html at the time — is updated to match; if you run this
 -- against the OLD app you will get duplicate 'done' rows until you deploy it).
 -- ===========================================================================
 

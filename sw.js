@@ -16,7 +16,7 @@
  *
  * Bump VERSION to invalidate all old caches on the next activation.
  */
-const VERSION = 'cc-v1';
+const VERSION = 'cc-v2';   // v2: index.html is the shared-workspace app (was index-next.html)
 const STATIC_CACHE = `${VERSION}-static`;
 
 // Same-origin shell assets worth precaching so the very first offline launch works.
