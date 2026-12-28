@@ -275,6 +275,31 @@ bare layout for /admin. Do NOT invent facts about the business — anything not
 confirmed by the client is a TODO, not a task to write copy for. Do NOT
 propose redesign work; the design is done and approved.`,
   },
+  {
+    id: 'cues',
+    name: 'Cue Registry',
+    signalAware: false,
+    maxTasks: 2,
+    focus: `A separate venture: a registry of custom cuemakers (the craftsmen who
+build pool cues to order) and the prices their work sells for. The job is to
+be the reference people check before they buy, sell or commission a cue —
+who made it, what the maker's work goes for new and on the secondary market,
+and how to reach them.
+
+Adjacent to Pool Room Pro and Rack Pay (same billiards world, same audience
+of players and room owners) but its own product. No repo is on record yet;
+assume the registry is early. Blake has not yet written down what is built,
+so until the standing note says otherwise, propose foundation work in this
+order: (1) decide the record shape for a maker (name, location, years
+active, styles, lead time, contact) and for a price point (maker, model or
+tier, condition, price, where sold, date), and get the first 25 makers in
+with at least one priced example each; (2) a source list for prices (maker
+sites, auction results, dealer listings, forum sales) and a cadence for
+refreshing them; (3) how the registry reaches people — a public page, a
+newsletter, or inside Pool Room Pro's rooms. Favor tasks that add real
+makers and real prices over tooling. Do NOT propose anything that needs a
+feature of the app to exist until the note or a finished task says it does.`,
+  },
 ];
 
 export default profiles;
