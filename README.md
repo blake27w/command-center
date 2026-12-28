@@ -46,6 +46,7 @@ changes.
 | `005_add_venture.sql` | `add_venture()` one-call venture creation; owners auto-granted on any new project |
 | `006_mdvalve_and_magnolia.sql` | the M&D Valve and Magnolia Shed ventures, with targets and contacts |
 | `007_agent_focus.sql` | `venture_settings.focus` — the agent's brief, editable in the app; `add_venture()` takes an optional focus |
+| `008_accounts.sql` | the **accounts registry**: every login across GitHub, Supabase, Vercel, Railway, Resend, Stripe, eBay…, with a guard that refuses anything that looks like a secret. Seeds the ones the repos reveal |
 
 Every migration is safe to re-run. Read the header of 002 before running it:
 it bootstraps membership for whoever already has an account.
@@ -135,8 +136,27 @@ Tap a task to open it: title, venture, priority, status, due, note, the contact
 it is about, subtasks and a comment thread. The venture chips filter every view,
 and the search icon searches across all of them. The **quick-add bar** is pinned
 to the bottom: pick a venture, type, **Add**. Its tool row opens **Recurring**,
-**People**, **Agent** (per-venture on/off, cap, focus, add a venture) and
-**Data** (import / export).
+**People**, **Agent** (per-venture on/off, cap, focus, add a venture),
+**Data** (import / export) and **Accounts**.
+
+### Accounts
+Bottom bar → **Accounts**. One row per login across every service — GitHub,
+Supabase, Vercel, Railway, Resend, Stripe, eBay, domains, API keys — grouped by
+service, with the venture it belongs to, who holds it, plan and monthly cost,
+renewal date, status, and **where the secret lives** (a pointer such as
+"1Password › Vantyx" or "Vercel env"). The venture chips filter it; rows with no
+venture are **shared** infrastructure and visible to workspace owners only. The
+strip at the top totals active accounts, recorded monthly spend, and renewals
+due within 30 days.
+
+It never holds the secret itself. Both the app and a database trigger refuse any
+field that looks like a key, token, JWT or private key, so a paste into the
+wrong box fails loudly instead of landing in a table every venture member can
+read. Migration 008 seeds the accounts the repos already reveal: service, label,
+venture, holder and console URL only. Logins, plans, costs, renewals and
+where-the-secret-lives are filled in from the app and live only in the
+database — this repo is public, and a map to the credentials is itself
+sensitive.
 
 ### Add from Claude (paste-import)
 Bottom bar → **Data** → paste a JSON array:

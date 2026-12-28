@@ -282,6 +282,18 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .newv h4{ margin:0 0 10px; font-size:14px; font-weight:700; }
 .newv .two{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .newv input[type=color]{ height:42px; padding:3px; }
+.sum{ display:flex; gap:14px; margin:-4px 0 10px; }
+.sum div{ flex:1; background:var(--sunk); border-radius:9px; padding:9px 11px; }
+.sum .big{ font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:600; }
+.sum .lbl{ font-size:11px; color:var(--khaki); margin-top:1px; }
+.svc{ display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+  padding:2px 6px; border-radius:4px; background:var(--sunk); color:var(--ink); margin-right:6px; }
+.row .mono{ font-family:'JetBrains Mono',monospace; font-size:11.5px; }
+.row .warn{ color:var(--amber); font-weight:600; }
+.row a.open{ color:var(--khaki); font-size:12px; text-decoration:underline; flex:0 0 auto; }
+.acctgrp{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--khaki); margin:14px 0 2px; }
+.acctgrp:first-of-type{ margin-top:4px; }
+.actions .danger{ background:transparent; color:var(--oxblood); text-decoration:underline; }
 .actions .del{ background:transparent; color:var(--oxblood); border:1px solid var(--line); }
 
 .empty{ text-align:center; padding:46px 20px; color:var(--khaki); }
@@ -297,7 +309,7 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .qrow input{ flex:1; min-width:0; }
 .qrow .add{ border:none; background:var(--oxblood); color:#fff; font-weight:700; border-radius:9px; padding:10px 15px; }
 .qrow .add:disabled{ background:var(--line); color:var(--khaki); }
-.qtools{ display:flex; gap:14px; align-items:center; }
+.qtools{ display:flex; gap:12px 14px; align-items:center; flex-wrap:wrap; }
 .qtools button{ background:none; border:none; color:var(--khaki); font-size:12px; text-decoration:underline; padding:0; }
 .qtools .devstat{ margin-left:auto; display:flex; align-items:center; gap:5px; font-size:11px; color:var(--khaki); font-family:'JetBrains Mono',monospace; text-decoration:none; }
 
@@ -380,6 +392,7 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
       <button type="button" data-panel="people">People</button>
       <button type="button" data-panel="agent">Agent</button>
       <button type="button" data-panel="data">Data</button>
+      <button type="button" data-panel="accounts">Accounts</button>
       <button type="button" id="signout">Sign out</button>
       <span class="devstat" id="devstat"><span class="devdot" id="devdot"></span><span id="devtext">—</span></span>
     </div>
@@ -419,7 +432,7 @@ const state = {
   session: null, uid: null,
   projects: [], byId: {},
   tasks: [], subs: {}, cmtCount: {},
-  notes: {}, contacts: [], targets: [], recur: [], settings: {},
+  notes: {}, contacts: [], targets: [], recur: [], settings: {}, accounts: [],
   activity: [], seenAt: null, devices: [],
   view: "today", venture: "all", q: "", searchOpen: false,
   sel: new Set(), sheet: null, editNote: null, loaded: false, channels: [],
@@ -515,12 +528,13 @@ async function loadAll(){
     sb.from("targets").select("*").eq("active", true).order("sort"),
     sb.from("recurrences").select("*").order("next_due"),
     sb.from("venture_settings").select("*"),
+    sb.from("accounts").select("*").order("service"),
     sb.from("activity").select("*").order("created_at", { ascending:false }).limit(60),
     sb.from("activity_reads").select("seen_at").maybeSingle(),
     sb.from("devices").select("*"),
   ];
   const r = await Promise.all(q);
-  const [projects, tasks, subs, cmts, notes, contacts, targets, recur, settings, activity, reads, devices] = r;
+  const [projects, tasks, subs, cmts, notes, contacts, targets, recur, settings, accounts, activity, reads, devices] = r;
 
   for (const x of r) if (x.error && x.error.code !== "PGRST116") console.warn(x.error.message);
   if (projects.error) { toast("Could not load: " + projects.error.message); return; }
@@ -539,6 +553,7 @@ async function loadAll(){
   state.targets = targets.data || [];
   state.recur = recur.data || [];
   state.settings = Object.fromEntries((settings.data || []).map(s => [s.project_id, s]));
+  state.accounts = accounts.data || [];   // empty until migration 008 runs
   state.activity = activity.data || [];
   state.seenAt = reads.data?.seen_at || null;
   state.devices = devices.data || [];
@@ -963,6 +978,95 @@ function sheetData(){
     </div>`);
 }
 
+/* ---------- Accounts: a map to every login, never the secrets ---------- */
+const SERVICES = ["GitHub","Supabase","Vercel","Vercel Blob","Railway","Resend","Stripe","eBay","Anthropic","Cloudflare","Google","Apple","Domain","Shopify","Twilio","Telegram","ntfy","Other"];
+const SECRETISH = [/(sk|pk|rk)_(live|test)_[A-Za-z0-9]{8,}/, /whsec_[A-Za-z0-9]{8,}/, /sb_(secret|publishable)_[A-Za-z0-9_-]{8,}/, /service_role/,
+  /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, /\b(ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{8,}/, /sk-ant-[A-Za-z0-9_-]{8,}/, /\bre_[A-Za-z0-9]{8,}/,
+  /vercel_blob_rw_[A-Za-z0-9_]{8,}/, /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\b[A-Za-z0-9_-]{40,}\b/];
+const looksSecret = (v) => SECRETISH.some(r => r.test(v || ""));
+const money = (n) => "$" + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+function sheetAccounts(){
+  state.sheet = { type:"accounts" };
+  const all = state.accounts;
+  const vis = all.filter(a => state.venture === "all" || a.project_id === state.venture || a.project_id === null);
+  const live = vis.filter(a => a.status !== "cancelled");
+  const monthly = live.reduce((s, a) => s + Number(a.cost_monthly || 0), 0);
+  const soon = live.filter(a => a.renews_on && (new Date(a.renews_on + "T00:00:00") - Date.now()) / 86400000 <= 30);
+  const byService = {};
+  for (const a of vis) (byService[a.service] ||= []).push(a);
+  const groups = Object.keys(byService).sort((x, y) => x.localeCompare(y));
+
+  const row = (a) => {
+    const p = a.project_id ? (state.byId[a.project_id] || { color:"#8C846F", name:"?" }) : null;
+    const days = a.renews_on ? Math.round((new Date(a.renews_on + "T00:00:00") - new Date(new Date().toDateString())) / 86400000) : null;
+    const bits = [
+      a.login ? `<span class="mono">${esc(a.login)}</span>` : `<span class="warn">no login recorded</span>`,
+      a.plan || a.cost_monthly ? esc([a.plan, a.cost_monthly ? money(a.cost_monthly) + "/mo" : ""].filter(Boolean).join(" · ")) : "",
+      days !== null ? `<span class="${days <= 30 ? "warn" : ""}">renews ${days < 0 ? "overdue" : days === 0 ? "today" : "in " + days + "d"}</span>` : "",
+      a.status !== "active" ? `<span class="warn">${esc(a.status)}</span>` : "",
+    ].filter(Boolean).join(" · ");
+    return `<div class="row">
+      <span class="cdot" style="background:${p ? p.color : "var(--line)"};width:9px;height:9px" title="${p ? esc(p.name) : "Shared"}"></span>
+      <div class="grow"><div class="nm">${esc(a.label)}${p ? "" : ` <span class="mini" style="background:var(--khaki)">shared</span>`}</div>
+        <div class="rl">${bits}</div></div>
+      ${a.url ? `<a class="open" href="${esc(a.url)}" target="_blank" rel="noopener">Open</a>` : ""}
+      <button class="rowbtn" data-act="acct" data-id="${a.id}">Edit</button>
+    </div>`;
+  };
+
+  openSheet(`<h3>Accounts</h3>
+    <div class="sub">Every login, which venture it belongs to, what it costs, and where the secret lives. ${state.venture === "all" ? "" : "Showing " + esc(state.byId[state.venture]?.name || "") + " and shared."}</div>
+    <div class="sum">
+      <div><div class="big">${live.length}</div><div class="lbl">active account${live.length === 1 ? "" : "s"}</div></div>
+      <div><div class="big">${money(monthly)}</div><div class="lbl">per month, recorded</div></div>
+      <div><div class="big ${soon.length ? "warn" : ""}">${soon.length}</div><div class="lbl">renew within 30d</div></div>
+    </div>
+    <div class="actions" style="margin-bottom:6px"><button class="save" data-act="acctnew">Add an account</button></div>` +
+    (groups.length ? groups.map(g => `<div class="acctgrp">${esc(g)} · ${byService[g].length}</div>` + byService[g].map(row).join("")).join("")
+      : `<div class="note">Nothing recorded yet${all.length ? " for this venture" : ". Run migration 008 to seed the ones the repos already know about, then add the rest here"}.</div>`));
+}
+
+function sheetAccountEdit(id){
+  const a = id ? state.accounts.find(x => x.id === id) : null;
+  state.sheet = { type:"account", id };
+  const v = (k, d = "") => esc(a ? (a[k] ?? d) : d);
+  const opt = (val, cur, label) => `<option value="${esc(val)}" ${val === cur ? "selected" : ""}>${esc(label)}</option>`;
+  const cur = a ? (a.project_id || "") : (state.venture === "all" ? "" : state.venture);
+  openSheet(`<h3>${a ? "Edit account" : "New account"}</h3>
+    <div class="sub">Record where things are. Never paste a key, token or password here — the database refuses anything that looks like one.</div>
+    <div class="newv" style="margin-top:0;padding-top:0;border:none">
+      <div class="two">
+        <div class="field"><label>Service</label><input id="ac-service" list="ac-services" value="${v("service")}" placeholder="Vercel" autocomplete="off" />
+          <datalist id="ac-services">${SERVICES.map(s => `<option value="${s}">`).join("")}</datalist></div>
+        <div class="field"><label>Venture</label><select id="ac-project">${opt("", cur, "Shared / infrastructure")}${state.projects.map(p => opt(p.id, cur, p.name)).join("")}</select></div>
+      </div>
+      <div class="field"><label>Label</label><input id="ac-label" value="${v("label")}" placeholder="magnolia-shed-company project" autocomplete="off" /></div>
+      <div class="two">
+        <div class="field"><label>Login (email / username)</label><input id="ac-login" value="${v("login")}" placeholder="you@example.com" autocomplete="off" autocapitalize="none" /></div>
+        <div class="field"><label>Held by</label><input id="ac-holder" value="${v("holder")}" placeholder="Blake · Brad · client" autocomplete="off" /></div>
+      </div>
+      <div class="field"><label>Console URL</label><input id="ac-url" value="${v("url")}" placeholder="https://vercel.com/…" autocomplete="off" autocapitalize="none" inputmode="url" /></div>
+      <div class="two">
+        <div class="field"><label>Plan</label><input id="ac-plan" value="${v("plan")}" placeholder="Pro" autocomplete="off" /></div>
+        <div class="field"><label>Cost / month (USD)</label><input id="ac-cost" type="number" step="0.01" min="0" value="${v("cost_monthly", "0")}" inputmode="decimal" /></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Billed via</label><input id="ac-billed" value="${v("billed_via")}" placeholder="Vantyx card" autocomplete="off" /></div>
+        <div class="field"><label>Renews on</label><input id="ac-renews" type="date" value="${v("renews_on")}" /></div>
+      </div>
+      <div class="field"><label>Where the secret lives</label><input id="ac-secret" value="${v("secret_location")}" placeholder="1Password › Vantyx · Vercel env · GitHub repo secrets" autocomplete="off" /></div>
+      <div class="two">
+        <div class="field"><label>Status</label><select id="ac-status">${["active","trial","to-cancel","cancelled"].map(s => opt(s, a ? a.status : "active", s)).join("")}</select></div>
+      </div>
+      <div class="field"><label>Note</label><textarea id="ac-note">${v("note")}</textarea></div>
+      <div class="actions">
+        <button class="save" data-act="acctsave" data-id="${id || ""}">${a ? "Save" : "Add account"}</button>
+        ${a ? `<button class="danger" data-act="acctdel" data-id="${id}">Delete</button>` : `<button class="ghost" data-act="acctback">Cancel</button>`}
+      </div>
+    </div>`);
+}
+
 function sheetRecurring(){
   state.sheet = { type:"recurring" };
   const rows = state.recur.map(r => {
@@ -997,6 +1101,7 @@ async function sheetActivity(){
     accepted: () => `accepted`,
     edited:   () => `edited`,
     job:      () => `ran a job`,
+    account:  () => `updated an account`,
   };
   openSheet(`<h3>Activity</h3><div class="sub">What happened while you were away.</div>` +
     (state.activity.length ? state.activity.map(a => {
@@ -1241,6 +1346,33 @@ document.addEventListener("click", async (e) => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     return toast("Backup downloaded");
   }
+  if (act === "acctnew")  return sheetAccountEdit(null);
+  if (act === "acctback") return sheetAccounts();
+  if (act === "acct")     return sheetAccountEdit(id);
+  if (act === "acctsave"){
+    const g = (k) => $("ac-" + k).value.trim();
+    const rowData = { project_id: g("project") || null, service: g("service"), label: g("label"), login: g("login"), url: g("url"),
+      holder: g("holder"), plan: g("plan"), cost_monthly: Number(g("cost")) || 0, billed_via: g("billed"),
+      renews_on: g("renews") || null, secret_location: g("secret"), status: g("status"), note: g("note"), updated_by: state.uid };
+    if (!rowData.service || !rowData.label) return toast("Service and label are required");
+    if (Object.values(rowData).some(x => typeof x === "string" && looksSecret(x))) return toast("That looks like a secret — record where it lives, not the value");
+    btn.disabled = true;
+    const q = id ? sb.from("accounts").update(rowData).eq("id", id) : sb.from("accounts").insert(rowData);
+    const { data, error } = await q.select().single();
+    btn.disabled = false;
+    if (error) return toast(/accounts/.test(error.message) && /relation|schema cache/.test(error.message) ? "Run migration 008 first (adds the accounts table)" : "Could not save: " + error.message);
+    const i = state.accounts.findIndex(x => x.id === data.id);
+    i === -1 ? state.accounts.push(data) : state.accounts[i] = data;
+    sheetAccounts(); return toast(id ? "Saved" : "Account added");
+  }
+  if (act === "acctdel"){
+    const a = state.accounts.find(x => x.id === id); if (!a) return;
+    if (!confirm(`Delete "${a.label}"? This only removes the record here.`)) return;
+    const { error } = await sb.from("accounts").delete().eq("id", id);
+    if (error) return toast("Could not delete: " + error.message);
+    state.accounts = state.accounts.filter(x => x.id !== id);
+    sheetAccounts(); return toast("Deleted");
+  }
   if (act === "cap"){
     const cur = state.settings[id] || { agent_on:true, max_tasks:3 };
     const cap = Math.max(1, Math.min(6, (cur.max_tasks ?? 3) + Number(btn.dataset.d)));
@@ -1315,7 +1447,7 @@ $("menubtn").addEventListener("click", sheetPeople);
 $("scrim").addEventListener("click", closeSheet);
 document.querySelectorAll("[data-panel]").forEach(b => b.addEventListener("click", () => {
   const p = b.dataset.panel;
-  if (p === "people") sheetPeople(); else if (p === "agent") sheetAgent(); else if (p === "data") sheetData(); else sheetRecurring();
+  if (p === "people") sheetPeople(); else if (p === "agent") sheetAgent(); else if (p === "data") sheetData(); else if (p === "accounts") sheetAccounts(); else sheetRecurring();
 }));
 
 $("qa-title").addEventListener("input", e => { $("qa-add").disabled = !e.target.value.trim(); });
