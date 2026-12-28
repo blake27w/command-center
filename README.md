@@ -48,6 +48,7 @@ changes.
 | `007_agent_focus.sql` | `venture_settings.focus` — the agent's brief, editable in the app; `add_venture()` takes an optional focus |
 | `008_accounts.sql` | the **accounts registry**: every login across GitHub, Supabase, Vercel, Railway, Resend, Stripe, eBay…, with a guard that refuses anything that looks like a secret. Seeds the ones the repos reveal |
 | `009_account_tasks.sql` | accounts **raise tasks**: a renewal within 14 days or a to-cancel status becomes a task, once per account per date; workspace owners can see venture-less (shared) tasks |
+| `010_target_activity.sql` | target changes (created, moved, retired) show in the activity feed and digest |
 
 Every migration is safe to re-run. Read the header of 002 before running it:
 it bootstraps membership for whoever already has an account.
@@ -131,7 +132,10 @@ and once on the Mac. Do this on both.
   accepted.
 - **Pulse** — one row per venture: open count, finished this week, when it was
   last touched (Moving / Steady / Stalling), its scoreboard **targets**, and a
-  **Run agent** button that queues a job for the worker.
+  **Run agent** button that queues a job for the worker. Targets are edited
+  right there: **−/+** moves the current number, tapping the label opens the
+  editor (label, current, goal, unit, date, retire), and **+ target** adds one.
+  Every move lands in the activity feed.
 
 Tap a task to open it: title, venture, priority, status, due, note, the contact
 it is about, subtasks and a comment thread. The venture chips filter every view,
@@ -201,6 +205,12 @@ the **focus** (the brief that says what a good next task looks like) from
 `venture_settings.focus` if you have set one in the app's **Agent → Focus**
 sheet, otherwise from `agent/profiles.js`. A venture with neither is skipped
 with a message. Blank the app focus to fall back to the git text.
+
+**What else it sees.** Alongside the focus, each proposal gets the venture's
+standing **note**, its active **targets** with days left, the **people** on
+it, and the titles **finished in the last 14 days**, plus the open and
+suggested titles it must not duplicate. So keeping the note current and the
+targets honest is how you steer the agent without touching git.
 
 Each venture's daily cap is its `maxTasks` in `agent/profiles.js`, weighted by
 what's actually moving: **Pool Room Pro 4**, **Vantyx 4**, **Rack Pay 3**,
