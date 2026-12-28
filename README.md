@@ -22,14 +22,33 @@ contacts and scoreboard. Keep that mapping in `agent/profiles.js` when it
 changes.
 
 ```
-/index.html                  # the app (GitHub Pages serves this)
+/index.html                  # the original app (GitHub Pages serves this)
+/index-next.html             # the current app: shared workspace, notes, people,
+                             #   targets, recurring, agent settings, device bus.
+                             #   Needs migrations 002+; open it at /index-next.html
 /agent/run.js                # daily task agent (Node, ESM)
-/agent/profiles.js           # the venture profiles (one per chip)
-/agent/package.json
+/agent/profiles.js           # the versioned venture briefs (git default per chip)
+/agent/recurrence.js         # materialises recurring tasks
+/device/                     # the Mac mini / Railway worker (see device/README.md)
 /.github/workflows/agent.yml # daily cron (+ manual run button)
-/schema.sql                  # Supabase schema — run once in the SQL editor
+/schema.sql                  # base schema — run once in the SQL editor
+/migrations/00N_*.sql        # run in order after schema.sql; each is idempotent
 /README.md
 ```
+
+### Migrations, in order
+| File | Adds |
+|---|---|
+| `schema.sql` | `projects`, `tasks`, RLS, realtime, the venture seed |
+| `002_workspace_and_devices.sql` | per-venture membership, subtasks, comments, venture notes, contacts, targets, recurrences, `venture_settings`, devices + jobs, activity |
+| `003_activity_and_digest.sql` | trigger-driven activity feed, email digest state |
+| `004_seed_content.sql` | targets, recurrences and contacts drawn from the project docs |
+| `005_add_venture.sql` | `add_venture()` one-call venture creation; owners auto-granted on any new project |
+| `006_mdvalve_and_magnolia.sql` | the M&D Valve and Magnolia Shed ventures, with targets and contacts |
+| `007_agent_focus.sql` | `venture_settings.focus` — the agent's brief, editable in the app; `add_venture()` takes an optional focus |
+
+Every migration is safe to re-run. Read the header of 002 before running it:
+it bootstraps membership for whoever already has an account.
 
 ---
 
@@ -135,6 +154,13 @@ of truth; this is just peace of mind.
 titles, asks Claude for up to a few good next tasks, drops near-duplicates, and
 inserts the survivors as `suggested` — which surface in your **Inbox**.
 
+**Which ventures, and what brief.** The agent walks the `projects` table, so a
+venture created from the app is worked the next morning. For each one it reads
+the **focus** (the brief that says what a good next task looks like) from
+`venture_settings.focus` if you have set one in the app's **Agent → Focus**
+sheet, otherwise from `agent/profiles.js`. A venture with neither is skipped
+with a message. Blank the app focus to fall back to the git text.
+
 Each venture's daily cap is its `maxTasks` in `agent/profiles.js`, weighted by
 what's actually moving: **Pool Room Pro 4**, **Vantyx 4**, **Rack Pay 3**,
 **Alpha Radar 3**, **M&D Valve 3**, and 2 each for Edge Tracker, Scout,
@@ -173,12 +199,16 @@ Watch suggestions land in the Inbox within ~2s of the job finishing.
 ---
 
 ## Adding a venture
-The database side is **one call** (after `migrations/005_add_venture.sql` has
-been run once). In the Supabase SQL editor:
+**From the app** (`index-next.html`, after migrations 005 and 007): bottom bar →
+**Agent** → **Add a venture**. Name, short id, color, daily cap, optional focus.
+It appears as a chip immediately and the agent works it on its next run once it
+has a focus from either the app or `agent/profiles.js`.
+
+**From SQL**, the same thing is one call. In the Supabase SQL editor:
 
 ```sql
-select add_venture('fieldbook', 'FieldBook', '#3E6B5A', 3);
---                  id          name        color      daily agent cap (1-6)
+select add_venture('fieldbook', 'FieldBook', '#3E6B5A', 3, null, 'What a good next task looks like…');
+--                  id          name        color      cap  sort  focus (optional)
 ```
 
 That upserts the `projects` row, grants every current workspace owner
@@ -187,11 +217,13 @@ venture-scoped partner), and seeds `venture_settings`. Re-running it with the
 same id just updates name / color / cap. A plain `insert into projects …` is
 also safe now: a trigger does the membership and settings for any insert path.
 
-Then, in git, two places must agree with it:
-1. `agent/profiles.js` — add the profile (`id` matching the slug above, `name`,
-   `signalAware: false`, `maxTasks`, `focus`). Without a profile the agent
-   skips the venture.
-2. This README — the venture list at the top and the valid `project_id`s.
+Then, in git, optionally:
+1. `agent/profiles.js` — a profile (`id` matching the slug, `name`,
+   `signalAware: false`, `maxTasks`, `focus`) gives the venture a versioned
+   brief you can see change over time. Not required if you set the focus in
+   the app.
+2. `schema.sql` seed block and this README (venture list, valid `project_id`s),
+   so a fresh database matches.
 
 Optional: a label in the `SHORT` map in `index.html` / `index-next.html` (it
 falls back to the first word of the name), a row in `targets` for the

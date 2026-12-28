@@ -273,6 +273,17 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .actions{ display:flex; gap:8px; margin-top:6px; }
 .actions button{ border:none; border-radius:9px; padding:10px 15px; font-weight:600; font-size:14px; }
 .actions .save{ background:var(--ink); color:var(--paper); flex:1; }
+.actions .ghost{ background:transparent; color:var(--khaki); text-decoration:underline; }
+.rowbtn{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px;
+  padding:5px 9px; font-size:12px; font-weight:600; flex:0 0 auto; }
+.rowbtn.set{ border-color:var(--green); color:var(--green); }
+.gitdefault{ margin-top:12px; border:1px dashed var(--line); border-radius:9px; padding:10px; }
+.gitdefault summary{ font-size:12px; font-weight:700; color:var(--khaki); text-transform:uppercase; letter-spacing:.06em; cursor:pointer; }
+.gitdefault pre{ margin:8px 0 0; white-space:pre-wrap; font-family:inherit; font-size:13px; line-height:1.45; color:var(--ink); }
+.newv{ margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+.newv h4{ margin:0 0 10px; font-size:14px; font-weight:700; }
+.newv .two{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.newv input[type=color]{ height:42px; padding:3px; }
 .actions .del{ background:transparent; color:var(--oxblood); border:1px solid var(--line); }
 
 .empty{ text-align:center; padding:46px 20px; color:var(--khaki); }
@@ -882,9 +893,57 @@ function sheetAgent(){
           <span>${cap}</span>
           <button data-act="cap" data-id="${p.id}" data-d="1" ${!on || cap >= 6 ? "disabled" : ""}>+</button>
         </div>
+        <button class="rowbtn ${(s.focus || "").trim() ? "set" : ""}" data-act="focus" data-id="${p.id}" title="What the agent should work on">Focus</button>
         <button class="tog ${on ? "on" : ""}" data-act="agenton" data-id="${p.id}" aria-label="Toggle"><i></i></button>
       </div>`; }).join("") +
-    `<div class="note" style="padding-top:13px">Ceiling: <b class="mono">${total}</b> suggestions a day.</div>`);
+    `<div class="note" style="padding-top:13px">Ceiling: <b class="mono">${total}</b> suggestions a day.
+      <b>Focus</b> is the brief the agent reads for that venture — green when set here, otherwise the git default.</div>
+    <div class="newv">
+      <h4>Add a venture</h4>
+      <div class="two">
+        <div class="field"><label>Name</label><input id="nv-name" type="text" placeholder="Magnolia Shed Co." autocomplete="off" /></div>
+        <div class="field"><label>Short id</label><input id="nv-id" type="text" placeholder="magnolia" autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Color</label><input id="nv-color" type="color" value="#5A6B4F" /></div>
+        <div class="field"><label>Daily cap</label><select id="nv-cap"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+      </div>
+      <div class="field"><label>Focus (optional)</label><textarea id="nv-focus" placeholder="What this venture is and what a good next task looks like. You can fill this in later."></textarea></div>
+      <div class="actions"><button class="save" data-act="addventure">Create venture</button></div>
+      <div class="note">Creates the venture, gives every owner access to it, and the agent picks it up on its next run once it has a focus.</div>
+    </div>`);
+  const nm = $("nv-name"), idf = $("nv-id");
+  nm.addEventListener("input", () => { if (!idf.dataset.touched) idf.value = slugify(nm.value); });
+  idf.addEventListener("input", () => { idf.dataset.touched = "1"; });
+}
+
+const slugify = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+
+// The versioned briefs from agent/profiles.js, served by the same Pages site.
+// Loaded once, on first use; a failure just hides the "git default" box.
+async function gitProfiles(){
+  if (state.gitProfiles) return state.gitProfiles;
+  try {
+    const m = await import("./agent/profiles.js");
+    state.gitProfiles = Object.fromEntries((m.profiles || []).map(p => [p.id, p]));
+  } catch (e) { state.gitProfiles = {}; }
+  return state.gitProfiles;
+}
+
+async function sheetFocus(id){
+  const p = state.byId[id]; if (!p) return;
+  state.sheet = { type:"focus", id };
+  const s = state.settings[id] || {};
+  const git = (await gitProfiles())[id];
+  openSheet(`<h3>${esc(p.name)} — focus</h3>
+    <div class="sub">What the daily agent reads before it proposes tasks for this venture. Saved here it takes effect on the next run; leave it blank to use the git default.</div>
+    <div class="field"><textarea id="focus-edit" style="min-height:180px" placeholder="${git ? "Blank = the git default below." : "What this venture is, what is built, what good next work looks like, what NOT to propose."}">${esc(s.focus || "")}</textarea></div>
+    <div class="actions">
+      <button class="save" data-act="focussave" data-id="${id}">Save focus</button>
+      ${(s.focus || "").trim() ? `<button class="ghost" data-act="focusclear" data-id="${id}">Use git default</button>` : ""}
+    </div>
+    ${git ? `<details class="gitdefault"><summary>Git default (agent/profiles.js)</summary><pre>${esc(git.focus)}</pre></details>`
+          : `<div class="note" style="margin-top:10px">No profile for this venture in agent/profiles.js — the text above is the only brief the agent has.</div>`}`);
 }
 
 function sheetRecurring(){
@@ -1110,6 +1169,30 @@ document.addEventListener("click", async (e) => {
     if (error) return toast("Could not save: " + error.message);
     state.settings[id] = { ...cur, agent_on: on };
     sheetAgent(); return toast(on ? "Resumed" : "Paused");
+  }
+  if (act === "focus") return sheetFocus(id);
+  if (act === "focussave" || act === "focusclear"){
+    const cur = state.settings[id] || { agent_on:true, max_tasks:3 };
+    const focus = act === "focusclear" ? "" : $("focus-edit").value.trim();
+    const { error } = await sb.from("venture_settings")
+      .upsert({ project_id: id, agent_on: cur.agent_on !== false, max_tasks: cur.max_tasks ?? 3, focus, updated_by: state.uid }, { onConflict: "project_id" });
+    if (error) return toast(/focus/.test(error.message) ? "Run migration 007 first (adds the focus column)" : "Could not save: " + error.message);
+    state.settings[id] = { ...cur, focus };
+    sheetAgent(); return toast(focus ? "Focus saved — used on the next run" : "Back to the git default");
+  }
+  if (act === "addventure"){
+    const name = $("nv-name").value.trim(), vid = slugify($("nv-id").value || name);
+    const color = $("nv-color").value, cap = Number($("nv-cap").value) || 3, focus = $("nv-focus").value.trim();
+    if (!name) return toast("Give it a name");
+    if (!/^[a-z][a-z0-9_-]{1,23}$/.test(vid)) return toast("Short id: 2–24 lowercase letters, digits or dashes");
+    if (state.byId[vid]) return toast(`"${vid}" already exists`);
+    btn.disabled = true; btn.textContent = "Creating…";
+    const { error } = await sb.rpc("add_venture", { p_id: vid, p_name: name, p_color: color, p_max_tasks: cap, p_sort: null, p_focus: focus || null });
+    btn.disabled = false; btn.textContent = "Create venture";
+    if (error) return toast(/add_venture|PGRST202|42883/.test(error.message + (error.code || "")) ? "Run migrations 005 and 007 first (adds add_venture)" : "Could not create: " + error.message);
+    state.loaded = false; await render();
+    state.venture = vid; renderVentures(); renderList();
+    sheetAgent(); return toast(`${name} added`);
   }
   if (act === "cap"){
     const cur = state.settings[id] || { agent_on:true, max_tasks:3 };

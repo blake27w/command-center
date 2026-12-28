@@ -88,20 +88,56 @@ function isDuplicate(candidate, existingTitles) {
   return false;
 }
 
-// Per-venture agent settings, editable from the app without a deploy.
-// profiles.js keeps the long-form `focus` prose, because that belongs in git
-// where you can see how it changed; on/off and the daily cap live in the
-// database so a toggle takes effect on the next run.
+// Per-venture agent settings, editable from the app without a deploy:
+// on/off, the daily cap, and (since migration 007) an optional `focus` brief
+// that overrides the one in profiles.js when it is non-empty. profiles.js
+// stays the versioned default — blank the focus in the app and the agent is
+// back on the git text.
 async function loadSettings() {
-  const { data, error } = await supabase
-    .from('venture_settings')
-    .select('project_id, agent_on, max_tasks');
+  const { data, error } = await supabase.from('venture_settings').select('*');
 
   if (error) {
     console.error(`  ! venture_settings unreadable (${error.message}) — falling back to profiles.js`);
     return {};
   }
   return Object.fromEntries((data || []).map((r) => [r.project_id, r]));
+}
+
+// The ventures to work: every row in `projects`, each paired with its brief.
+//
+// Order of precedence for the brief: venture_settings.focus (typed in the
+// app) → profiles.js → none, in which case the venture is skipped with a
+// message rather than fed to the model with no context. Walking the table
+// instead of profiles.js is what lets a venture created from the app get
+// proposals the next morning without a deploy. If the table is unreadable
+// the agent falls back to profiles.js alone, as it always did.
+async function loadVentures(settings) {
+  const byId = Object.fromEntries(profiles.map((p) => [p.id, p]));
+  const { data, error } = await supabase.from('projects').select('id, name').order('sort');
+
+  if (error || !data) {
+    console.error(`  ! projects unreadable (${error?.message || 'no rows'}) — using profiles.js alone`);
+    return profiles.map((p) => ({ ...p, focusSource: 'git' }));
+  }
+
+  const out = [];
+  for (const row of data) {
+    const profile  = byId[row.id];
+    const appFocus = (settings[row.id]?.focus || '').trim();
+    const focus    = appFocus || profile?.focus || '';
+    if (!focus) {
+      console.log(`  ${row.name}: no focus in the app or profiles.js — skipped. Add one in Agent → Focus.`);
+      continue;
+    }
+    out.push({
+      id:          row.id,
+      name:        row.name,
+      maxTasks:    profile?.maxTasks ?? 3,
+      focus,
+      focusSource: appFocus ? 'app' : 'git',
+    });
+  }
+  return out;
 }
 
 // Existing open/suggested titles for one venture.
@@ -181,10 +217,10 @@ async function main() {
 
   const settings = await loadSettings();
 
-  let queue = profiles;
+  let queue = await loadVentures(settings);
   if (ONLY_PROJECT) {
-    queue = profiles.filter((p) => p.id === ONLY_PROJECT);
-    if (!queue.length) { console.error(`No profile for project "${ONLY_PROJECT}"`); process.exit(1); }
+    queue = queue.filter((p) => p.id === ONLY_PROJECT);
+    if (!queue.length) { console.error(`No venture "${ONLY_PROJECT}" with a focus (check projects + venture_settings, or profiles.js)`); process.exit(1); }
   }
 
   // A venture with no settings row is treated as on — a missing row should
@@ -205,7 +241,7 @@ async function main() {
     const cap = settings[profile.id]?.max_tasks ?? profile.maxTasks ?? 3;
     try {
       const existing  = await existingTitlesFor(profile.id);
-      const proposals = await proposeFor(profile, cap, existing, profiles.length);
+      const proposals = await proposeFor(profile, cap, existing, queue.length);
 
       const rows = [];
       for (const p of proposals) {
@@ -236,7 +272,7 @@ async function main() {
       if (error) { console.error(`  ${profile.name}: insert failed — ${error.message}`); continue; }
 
       totalInserted += rows.length;
-      console.log(`  ${profile.name}: +${rows.length} suggested → ${rows.map((r) => r.title).join(' | ')}`);
+      console.log(`  ${profile.name} (focus: ${profile.focusSource}): +${rows.length} suggested → ${rows.map((r) => r.title).join(' | ')}`);
     } catch (e) {
       errored++;
       failures.push(`${profile.name}: ${e.message}`);
