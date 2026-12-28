@@ -166,14 +166,30 @@ Watch suggestions land in the Inbox within ~2s of the job finishing.
 ---
 
 ## Adding a venture
-Four places, all of which must agree:
-1. `schema.sql` — add the row to the seed block, then run that `insert … on
-   conflict` statement in the Supabase SQL editor so the live DB gets it.
-2. `agent/profiles.js` — add the profile (`id`, `name`, `signalAware: false`,
-   `maxTasks`, `focus`).
-3. `index.html` — add a label to the `SHORT` map (optional; it falls back to the
-   first word of the name).
-4. This README — the venture list and the valid `project_id`s above.
+The database side is **one call** (after `migrations/005_add_venture.sql` has
+been run once). In the Supabase SQL editor:
+
+```sql
+select add_venture('fieldbook', 'FieldBook', '#3E6B5A', 3);
+--                  id          name        color      daily agent cap (1-6)
+```
+
+That upserts the `projects` row, grants every current workspace owner
+membership of it (so it shows up in your app immediately and never leaks to a
+venture-scoped partner), and seeds `venture_settings`. Re-running it with the
+same id just updates name / color / cap. A plain `insert into projects …` is
+also safe now: a trigger does the membership and settings for any insert path.
+
+Then, in git, two places must agree with it:
+1. `agent/profiles.js` — add the profile (`id` matching the slug above, `name`,
+   `signalAware: false`, `maxTasks`, `focus`). Without a profile the agent
+   skips the venture.
+2. This README — the venture list at the top and the valid `project_id`s.
+
+Optional: a label in the `SHORT` map in `index.html` / `index-next.html` (it
+falls back to the first word of the name), a row in `targets` for the
+scoreboard, and any recurrences — see `migrations/004_seed_content.sql` for
+the shape of both.
 
 ## Phase 2 (not built — out of scope here)
 Direct in-chat task writes via an always-on endpoint; Alpha Radar
