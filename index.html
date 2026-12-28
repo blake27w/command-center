@@ -602,7 +602,8 @@ const CICON   = `<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 
 const NOTEICON= `<svg viewBox="0 0 24 24"><path d="M4 4h16v12l-4 4H4z"></path><path d="M20 16h-4v4"></path></svg>`;
 
 function taskCard(t){
-  const p = state.byId[t.project_id] || { color:"#8C846F", name:"?" };
+  const p = state.byId[t.project_id] || SHARED;
+  const acct = t.account_id ? state.accounts.find(a => a.id === t.account_id) : null;
   const d = dueLabel(t.due);
   const subs = state.subs[t.id] || [];
   const done = subs.filter(s => s.done).length;
@@ -624,6 +625,7 @@ function taskCard(t){
         <span class="tag pri-${t.priority}">${PRI_LABEL[t.priority] || "Med"}</span>
         ${t.status === "doing" ? `<span class="tag" style="background:rgba(192,121,42,.13);color:#8A5518">Doing</span>` : ""}
         ${t.recurrence_id ? `<span class="tag rec">${RECICON}Repeats</span>` : ""}
+        ${acct ? `<span class="tag">${esc(acct.service)}</span>` : ""}
         ${contact ? `<span class="tag">${esc(contact.name)}</span>` : ""}
         ${d ? `<span class="due ${d.cls}">${d.txt}</span>` : ""}
         ${cc ? `<span class="cchip">${CICON}${cc}</span>` : ""}
@@ -660,7 +662,8 @@ function sugCard(t){
   return el;
 }
 
-const shortName = (p) => SHORT[p.id] || String(p.name || "").split(/\s|&/)[0];
+const SHARED = { id:"", name:"Shared", color:"#8C846F" };
+const shortName = (p) => p.id ? (SHORT[p.id] || String(p.name || "").split(/\s|&/)[0]) : "Shared";
 function sec(label, n){
   const d = document.createElement("div"); d.className = "sec";
   d.innerHTML = `<span>${esc(label)}</span>${n !== undefined ? `<span class="n">${n}</span>` : ""}<span class="rule"></span>`;
@@ -716,6 +719,8 @@ function viewBoard(list){
       list.appendChild(sec(p.name, g.length));
       g.forEach(t => list.appendChild(taskCard(t)));
     }
+    const shared = open.filter(t => !t.project_id);
+    if (shared.length){ list.appendChild(sec("Shared / infrastructure", shared.length)); shared.forEach(t => list.appendChild(taskCard(t))); }
   } else open.forEach(t => list.appendChild(taskCard(t)));
 }
 
@@ -859,7 +864,8 @@ async function sheetTask(id){
     <div class="sec"><span>Edit</span><span class="rule"></span></div>
     <div class="field"><label>Title</label><input id="e-title" value="${esc(t.title)}" /></div>
     <div class="field"><label>Note</label><textarea id="e-note">${esc(t.note || "")}</textarea></div>
-    <div class="field"><label>Venture</label><select id="e-project">${
+    ${t.account_id && state.accounts.find(a => a.id === t.account_id) ? (a => `<div class="note" style="margin:-4px 0 12px">From Accounts: <b>${esc(a.service)} — ${esc(a.label)}</b>${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">Open console</a>` : ""} · <button class="rowbtn" data-act="acct" data-id="${a.id}" style="padding:2px 7px">Edit account</button></div>`)(state.accounts.find(a => a.id === t.account_id)) : ""}
+    <div class="field"><label>Venture</label><select id="e-project">${!t.project_id ? `<option value="" selected>Shared / infrastructure</option>` : ""}${
       state.projects.map(x => `<option value="${x.id}" ${x.id === t.project_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
     <div class="field"><label>Priority</label><select id="e-pri">${
       ["high","med","low"].map(x => `<option value="${x}" ${x === t.priority ? "selected" : ""}>${PRI_LABEL[x]}</option>`).join("")}</select></div>
@@ -1005,6 +1011,7 @@ function sheetAccounts(){
       a.plan || a.cost_monthly ? esc([a.plan, a.cost_monthly ? money(a.cost_monthly) + "/mo" : ""].filter(Boolean).join(" · ")) : "",
       days !== null ? `<span class="${days <= 30 ? "warn" : ""}">renews ${days < 0 ? "overdue" : days === 0 ? "today" : "in " + days + "d"}</span>` : "",
       a.status !== "active" ? `<span class="warn">${esc(a.status)}</span>` : "",
+      state.tasks.some(t => t.account_id === a.id && isOpen(t)) ? "task on the board" : "",
     ].filter(Boolean).join(" · ");
     return `<div class="row">
       <span class="cdot" style="background:${p ? p.color : "var(--line)"};width:9px;height:9px" title="${p ? esc(p.name) : "Shared"}"></span>
@@ -1255,7 +1262,7 @@ document.addEventListener("click", async (e) => {
     const patch = {
       title: $("e-title").value.trim(),
       note: $("e-note").value.trim(),
-      project_id: $("e-project").value,
+      project_id: $("e-project").value || null,
       priority: $("e-pri").value,
       contact_id: $("e-contact").value || null,
       due: $("e-due").value || null,

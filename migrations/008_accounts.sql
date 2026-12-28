@@ -45,10 +45,19 @@ create table if not exists accounts (
 create index if not exists accounts_project on accounts(project_id);
 create index if not exists accounts_service on accounts(service);
 
--- keep updated_at fresh (same helper every other table uses)
+-- keep updated_at / updated_by fresh. Not the shared touch_updated_at():
+-- since 002 that one stamps `new.owner`, which this table does not have.
+create or replace function accounts_touch() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at = now();
+  new.updated_by = coalesce(auth.uid(), new.updated_by, new.created_by);
+  return new;
+end;
+$$;
 drop trigger if exists accounts_touch on accounts;
 create trigger accounts_touch before update on accounts
-  for each row execute function touch_updated_at();
+  for each row execute function accounts_touch();
 
 
 -- ---------------------------------------------------------------------------

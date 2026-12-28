@@ -28,6 +28,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { profiles } from './profiles.js';
 import { spawnDue } from './recurrence.js';
+import { spawnAccountTasks } from './accounts.js';
 
 const {
   ANTHROPIC_API_KEY,
@@ -211,7 +212,8 @@ async function main() {
   if (RECURRENCES_ONLY) {
     console.log('Command Center agent — recurrences only');
     const r = await spawnDue(supabase, { log: (m) => console.log(m) });
-    console.log(`Done. ${r.created} created, ${r.skipped} already existed, ${r.checked} due.`);
+    const a = await spawnAccountTasks(supabase, { fallbackOwner: OWNER_USER_ID, log: (m) => console.log(m) });
+    console.log(`Done. ${r.created + a.created} created, ${r.skipped + a.skipped} already existed, ${r.checked + a.checked} due.`);
     return;
   }
 
@@ -285,6 +287,14 @@ async function main() {
     try {
       const r = await spawnDue(supabase, { log: (m) => console.log(m) });
       if (!r.checked) console.log('  none due');
+    } catch (e) {
+      console.error(`  ! ${e.message}`);
+    }
+    console.log('Account renewals / cancellations:');
+    try {
+      const r = await spawnAccountTasks(supabase, { fallbackOwner: OWNER_USER_ID, log: (m) => console.log(m) });
+      if (!r.checked) console.log('  none due within 14 days');
+      else if (!r.created) console.log(`  ${r.skipped} already on the board`);
     } catch (e) {
       console.error(`  ! ${e.message}`);
     }

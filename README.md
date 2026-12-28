@@ -47,6 +47,7 @@ changes.
 | `006_mdvalve_and_magnolia.sql` | the M&D Valve and Magnolia Shed ventures, with targets and contacts |
 | `007_agent_focus.sql` | `venture_settings.focus` — the agent's brief, editable in the app; `add_venture()` takes an optional focus |
 | `008_accounts.sql` | the **accounts registry**: every login across GitHub, Supabase, Vercel, Railway, Resend, Stripe, eBay…, with a guard that refuses anything that looks like a secret. Seeds the ones the repos reveal |
+| `009_account_tasks.sql` | accounts **raise tasks**: a renewal within 14 days or a to-cancel status becomes a task, once per account per date; workspace owners can see venture-less (shared) tasks |
 
 Every migration is safe to re-run. Read the header of 002 before running it:
 it bootstraps membership for whoever already has an account.
@@ -152,7 +153,18 @@ due within 30 days.
 It never holds the secret itself. Both the app and a database trigger refuse any
 field that looks like a key, token, JWT or private key, so a paste into the
 wrong box fails loudly instead of landing in a table every venture member can
-read. Migration 008 seeds the accounts the repos already reveal: service, label,
+read.
+
+**It acts, too.** Every agent run (and the worker's recurrence sweep) turns two
+states into tasks on the board, once per account per date: a **renewal within
+14 days** becomes "Renew *service* — *label*" due that day, and **status
+to-cancel** becomes "Cancel *service* — *label*" at high priority. The task
+carries the plan, cost, card and console link in its note and links back to
+the account from its sheet. Shared accounts raise shared tasks, which show up
+in a **Shared / infrastructure** group on the Board for workspace owners. When
+you renew, update the date in Accounts and the next one is raised when due.
+
+Migration 008 seeds the accounts the repos already reveal: service, label,
 venture, holder and console URL only. Logins, plans, costs, renewals and
 where-the-secret-lives are filled in from the app and live only in the
 database — this repo is public, and a map to the credentials is itself

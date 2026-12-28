@@ -37,6 +37,7 @@ import { hostname, uptime } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnDue } from '../agent/recurrence.js';
+import { spawnAccountTasks } from '../agent/accounts.js';
 import { runDigest, digestConfigured } from './digest.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -185,7 +186,10 @@ async function runWorkload(kind, job, extraArgsFn) {
 // kind of code that rots quietly when it is duplicated.
 // --------------------------------------------------------------------------
 async function handleRecurrenceSpawn() {
-  return await spawnDue(sb, { log: (m) => log('info', m.trim()) });
+  const r = await spawnDue(sb, { log: (m) => log('info', m.trim()) });
+  // Same sweep raises renewal / cancellation tasks from the accounts registry.
+  const a = await spawnAccountTasks(sb, { log: (m) => log('info', m.trim()) });
+  return { ...r, accounts: a };
 }
 
 // --------------------------------------------------------------------------
