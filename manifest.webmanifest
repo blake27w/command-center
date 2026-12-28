@@ -1,7 +1,7 @@
 {
   "name": "Command Center",
   "short_name": "Command",
-  "description": "One owner, one database, seven ventures — a synced multi-venture task manager.",
+  "description": "One owner, one database, every venture — a synced multi-venture task manager.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
