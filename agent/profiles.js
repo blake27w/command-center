@@ -156,6 +156,42 @@ and readying the NFL work for the season. Favor tasks that improve edge
 measurement and model reliability over feature sprawl.`,
   },
   {
+    id: 'cue',
+    name: 'The Cue Registry',
+    signalAware: false,
+    maxTasks: 3,
+    focus: `Pool-cue collector intelligence and valuation tool — a single-file HTML
+app (cue-registry.html) hosted on GitHub Pages, data accuracy IS the product.
+106 web-verified makers and 55 real comps, sleek dark "Collectr-style" theme,
+four tabs: Registry (image-forward maker grid), Market (logged comps + tracked
+dealers), Pulse (computed market intelligence — finite-supply watch, ask-vs-sold
+gaps, deepest-data), and Shop (marketplace prototype). Each maker page carries a
+value estimator (condition-scaled, confidence by comp depth) and a price-history
+chart. The operating rule all along: web-verify EVERY maker before adding, never
+fabricate, grep-check for an existing entry first, then validate the JS.
+
+TWO support packages ship with it: a Python comp-ingestion pipeline (eBay Browse
+API -> normalizer/registry-resolver -> SQLite -> registry export) and an
+automated image pipeline (image_ingest.py grabs listing photos and hosts them to
+the cue-registry-images GitHub Pages repo under a slug convention; the app swaps
+placeholders for real photos automatically).
+
+THE MOAT: the valuation + authenticity data is what lets a cue marketplace beat
+eBay/Facebook groups — fakes (Balabushka, Szamboti) are the #1 problem, and the
+Shop tab already flags estimated value and fake-risk on every listing.
+
+Propose concrete, shippable work, not scoping — this app is built and in daily
+use. The standing priorities, in order: (1) REAL PHOTOS — the single biggest
+visual unlock; it needs Blake's free eBay developer keyset, then run
+image_ingest.py --models and host the output. (2) The marketplace backend —
+Supabase + Stripe/escrow for the advisory-model launch — is scoped but DEFERRED
+to its own build; a task to start that spec is fair game. (3) A "My Collection"
+tab (own-cue tracking + total value / gain-loss via the estimator) — proposed,
+not built. (4) Keep logging verified comps and makers as Blake sends them. Do
+NOT propose re-theming or "make it look professional" tasks; the dark redesign
+is done.`,
+  },
+  {
     id: 'land',
     name: 'Landscape & Junk Removal',
     signalAware: false,
