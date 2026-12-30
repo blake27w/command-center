@@ -112,7 +112,7 @@ add all four:
 | `OWNER_USER_ID` | your auth user UID | GitHub secret only |
 
 > Optional: add a repo secret/variable `AGENT_MODEL = claude-haiku-4-5-20251001`
-> to run the agent cheaper. Default is `claude-sonnet-4-6`.
+> to run the agent cheaper. Default is `claude-sonnet-5-6`.
 
 ---
 

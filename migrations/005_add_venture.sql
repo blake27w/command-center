@@ -132,6 +132,13 @@ insert into venture_settings (project_id, agent_on, max_tasks)
 select p.id, true, 3 from projects p
 on conflict (project_id) do nothing;
 
+-- Re-running this file after 007 would leave two versions of add_venture and
+-- make every call ambiguous. If the newer six-argument one exists, keep that.
+do $$ begin
+  if to_regprocedure('add_venture(text, text, text, int, int, text)') is not null then
+    drop function if exists add_venture(text, text, text, int, int);
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- Verify

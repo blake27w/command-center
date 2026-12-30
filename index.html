@@ -129,6 +129,7 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .cchip svg{ width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .start{ position:absolute; top:9px; right:9px; border:none; background:none; padding:3px; color:var(--line); }
 .start svg{ width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.card:has(.start) .title{ padding-right:20px; }   /* clear the star */
 .start.on{ color:var(--amber); } .start.on svg{ fill:currentColor; }
 .card:hover .start{ color:var(--khaki); } .card:hover .start.on{ color:var(--amber); }
 .subline{ display:flex; align-items:center; gap:7px; margin-top:7px; }
