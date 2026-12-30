@@ -162,7 +162,7 @@ measurement and model reliability over feature sprawl.`,
     maxTasks: 3,
     focus: `Pool-cue collector intelligence and valuation tool — a single-file HTML
 app (cue-registry.html) hosted on GitHub Pages, data accuracy IS the product.
-106 web-verified makers and 55 real comps, sleek dark "Collectr-style" theme,
+122 web-verified makers and 55 real comps, sleek dark "Collectr-style" theme,
 four tabs: Registry (image-forward maker grid), Market (logged comps + tracked
 dealers), Pulse (computed market intelligence — finite-supply watch, ask-vs-sold
 gaps, deepest-data), and Shop (marketplace prototype). Each maker page carries a

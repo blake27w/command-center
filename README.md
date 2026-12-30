@@ -10,7 +10,8 @@ One owner. One database. One repo. No partner hardware, no always-on server.
 The ventures: **Pool Room Pro**, **Vantyx**, **Rack Pay**, **Alpha Radar**,
 **Edge Tracker**, **Scout**, **Landscape & Junk Removal**, **Three Chord Bourbon**,
 **M&D Valve Co.** (client work for Marty: Closure Radar + the Industrial 209
-catalog site), **Magnolia Shed Co. website** (client work for Bill).
+catalog site), **Magnolia Shed Co. website** (client work for Bill), **The Cue Registry** (pool cue makers, comps
+and valuations).
 
 Some ventures carry more than one build. Vantyx covers the consulting pipeline,
 the practice dashboard, the FieldBook client build, and the property-services
@@ -49,6 +50,7 @@ changes.
 | `008_accounts.sql` | the **accounts registry**: every login across GitHub, Supabase, Vercel, Railway, Resend, Stripe, eBay…, with a guard that refuses anything that looks like a secret. Seeds the ones the repos reveal |
 | `009_account_tasks.sql` | accounts **raise tasks**: a renewal within 14 days or a to-cancel status becomes a task, once per account per date; workspace owners can see venture-less (shared) tasks |
 | `010_target_activity.sql` | target changes (created, moved, retired) show in the activity feed and digest |
+| `011_cue_registry.sql` | The Cue Registry venture, with targets |
 
 Every migration is safe to re-run. Read the header of 002 before running it:
 it bootstraps membership for whoever already has an account.
@@ -183,7 +185,7 @@ Bottom bar → **Data** → paste a JSON array:
 
 Each item needs `project_id` and `title` (`priority`/`note` optional). They import
 as active to-dos (`source = claude`). Valid `project_id`s:
-`alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia`.
+`alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia, cue`.
 
 ### Export backup
 Bottom bar → **Data** → **Download backup** saves a JSON snapshot of every
@@ -214,8 +216,8 @@ targets honest is how you steer the agent without touching git.
 
 Each venture's daily cap is its `maxTasks` in `agent/profiles.js`, weighted by
 what's actually moving: **Pool Room Pro 4**, **Vantyx 4**, **Rack Pay 3**,
-**Alpha Radar 3**, **M&D Valve 3**, and 2 each for Edge Tracker, Scout,
-Landscape, Three Chord Bourbon, and Magnolia Shed — 27/day at the ceiling, well
+**Alpha Radar 3**, **M&D Valve 3**, **The Cue Registry 3**, and 2 each for Edge Tracker, Scout,
+Landscape, Three Chord Bourbon, and Magnolia Shed — 30/day at the ceiling, well
 under it in practice. The per-venture cap is editable in the app
 (`venture_settings`); the number in `profiles.js` is only the fallback. If the Inbox
 starts feeling like noise, lower the caps before you lower the standards.
@@ -223,10 +225,15 @@ starts feeling like noise, lower the caps before you lower the standards.
 **Run it on demand:** GitHub → **Actions → daily-task-agent → Run workflow**.
 Watch suggestions land in the Inbox within ~2s of the job finishing.
 
+**If it stops, the app says so.** Every full run stamps a `daily-agent` row in
+`devices`. Today and Inbox show a notice when that stamp is over 30 hours old or
+the last run failed. Each run also re-enables its own workflow, because GitHub
+disables schedules in public repos after 60 days without activity.
+
 ---
 
 ## Verifying it works
-- [ ] Schema applied; ten projects seeded; Realtime on `tasks`.
+- [ ] Schema applied; eleven projects seeded; Realtime on `tasks`.
 - [ ] App signs in via magic link; session persists on each device.
 - [ ] A change on the phone appears on the Mac within ~2s, no refresh.
 - [ ] Focus / By project / All open / Inbox all work; suggested tasks only show
