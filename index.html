@@ -283,6 +283,7 @@ main{ padding:14px 16px 0; display:flex; flex-direction:column; gap:9px; }
 .actions .ghost{ background:transparent; color:var(--khaki); text-decoration:underline; }
 .rowbtn{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px;
   padding:5px 9px; font-size:12px; font-weight:600; flex:0 0 auto; }
+.reach a{ color:var(--ink); font-weight:600; }
 .rowbtn.set{ border-color:var(--green); color:var(--green); }
 .gitdefault{ margin-top:12px; border:1px dashed var(--line); border-radius:9px; padding:10px; }
 .gitdefault summary{ font-size:12px; font-weight:700; color:var(--khaki); text-transform:uppercase; letter-spacing:.06em; cursor:pointer; }
@@ -949,19 +950,55 @@ async function sheetTask(id){
   if (si) si.addEventListener("keydown", e => { if (e.key === "Enter") document.querySelector('[data-act="subadd"]').click(); });
 }
 
+function ventureOptions(cur){
+  return state.projects.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+}
+const defaultVenture = () => state.venture !== "all" ? state.venture : (state.projects[0]?.id || "");
+
 function sheetPeople(){
   state.sheet = { type:"people" };
-  const rows = state.contacts.map(c => {
+  const shown = state.contacts.filter(matchV).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = shown.map(c => {
     const p = state.byId[c.project_id] || { color:"#8C846F", name:"" };
     const openN = state.tasks.filter(t => t.contact_id === c.id && isOpen(t)).length;
+    const reach = [c.phone && `<a href="tel:${esc(c.phone.replace(/[^+\d]/g, ""))}">Call</a>`,
+                   c.email && `<a href="mailto:${esc(c.email)}">Email</a>`].filter(Boolean).join(" · ");
     return `<div class="row">
-      <div class="avatar" style="background:${p.color}">${esc(c.name.split(" ").map(w => w[0]).slice(0,2).join(""))}</div>
+      <div class="avatar" style="background:${p.color}">${esc(c.name.split(/\s+/).map(w => w[0]).slice(0,2).join(""))}</div>
       <div class="grow"><div class="nm">${esc(c.name)}</div>
-        <div class="rl">${esc([c.role, p.name].filter(Boolean).join(" · "))}</div></div>
+        <div class="rl">${esc([c.role, c.org, p.name].filter(Boolean).join(" · "))}</div>
+        ${reach ? `<div class="rl reach">${reach}</div>` : ""}</div>
       ${openN ? `<span class="mini" style="background:${p.color}">${openN} open</span>` : ""}
+      <button class="rowbtn" data-act="person" data-id="${c.id}">Edit</button>
     </div>`; }).join("");
-  openSheet(`<h3>People</h3><div class="sub">Clients, partners and prospects.</div>` +
-    (rows || `<div class="note">No contacts yet. Add rows to the <b>contacts</b> table and they show up here.</div>`));
+  openSheet(`<h3>People</h3><div class="sub">Clients, partners and prospects.${state.venture === "all" ? "" : " Showing " + esc(state.byId[state.venture]?.name || "") + "."}</div>
+    <div class="actions" style="margin-bottom:6px"><button class="save" data-act="personnew">Add a person</button></div>` +
+    (rows || `<div class="note">No one here yet.</div>`));
+}
+
+function sheetPersonEdit(id){
+  const c = id ? state.contacts.find(x => x.id === id) : null;
+  state.sheet = { type:"person", id };
+  const v = (k) => esc(c ? (c[k] ?? "") : "");
+  openSheet(`<h3>${c ? "Edit person" : "New person"}</h3>
+    <div class="sub">The agent sees names, roles and companies, so it can suggest tasks that name them.</div>
+    <div class="field"><label for="pe-name">Name</label><input id="pe-name" value="${v("name")}" autocomplete="off" /></div>
+    <div class="field"><label for="pe-project">Venture</label><select id="pe-project">${ventureOptions(c ? c.project_id : defaultVenture())}</select></div>
+    <div class="newv" style="margin:0;padding:0;border:none">
+      <div class="two">
+        <div class="field"><label for="pe-role">Role</label><input id="pe-role" value="${v("role")}" placeholder="Owner" autocomplete="off" /></div>
+        <div class="field"><label for="pe-org">Company</label><input id="pe-org" value="${v("org")}" autocomplete="off" /></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="pe-phone">Phone</label><input id="pe-phone" type="tel" value="${v("phone")}" autocomplete="off" /></div>
+        <div class="field"><label for="pe-email">Email</label><input id="pe-email" type="email" value="${v("email")}" autocomplete="off" /></div>
+      </div>
+    </div>
+    <div class="field"><label for="pe-note">Note</label><textarea id="pe-note">${v("note")}</textarea></div>
+    <div class="actions">
+      <button class="save" data-act="personsave" data-id="${id || ""}">${c ? "Save" : "Add person"}</button>
+      ${c ? `<button class="danger" data-act="persondel" data-id="${id}">Delete</button>` : `<button class="ghost" data-act="personback">Cancel</button>`}
+    </div>`);
 }
 
 function sheetAgent(){
@@ -1143,16 +1180,67 @@ function sheetAccountEdit(id){
 
 function sheetRecurring(){
   state.sheet = { type:"recurring" };
-  const rows = state.recur.map(r => {
+  const rows = state.recur.filter(matchV).sort((a, b) => a.next_due < b.next_due ? -1 : 1).map(r => {
     const p = state.byId[r.project_id] || { color:"#8C846F" };
     return `<div class="row">
       <span class="cdot" style="background:${p.color};width:9px;height:9px"></span>
       <div class="grow"><div class="nm">${esc(r.title)}</div>
-        <div class="rl">${esc(ruleLabel(r.rule))} · next ${esc(r.next_due)}${r.active ? "" : " · paused"}</div></div>
-      <button class="tog ${r.active ? "on" : ""}" data-act="recon" data-id="${r.id}" aria-label="Toggle"><i></i></button>
+        <div class="rl">${esc(ruleLabel(r.rule))} · ${r.active ? "next " + esc(niceDate(r.next_due)) : "paused"}</div></div>
+      <button class="rowbtn" data-act="rec" data-id="${r.id}">Edit</button>
+      <button class="tog ${r.active ? "on" : ""}" data-act="recon" data-id="${r.id}" aria-label="${r.active ? "Pause" : "Resume"} ${esc(r.title)}"><i></i></button>
     </div>`; }).join("");
-  openSheet(`<h3>Recurring</h3><div class="sub">Generated automatically instead of retyped.</div>` +
-    (rows || `<div class="note">Nothing recurring yet. Add rows to the <b>recurrences</b> table — rules are <code>daily</code>, <code>weekly:0-6</code> (0 = Sunday) or <code>monthly:1-28</code>.</div>`));
+  openSheet(`<h3>Recurring</h3><div class="sub">Lands on the board by itself the morning it's due.${state.venture === "all" ? "" : " Showing " + esc(state.byId[state.venture]?.name || "") + "."}</div>
+    <div class="actions" style="margin-bottom:6px"><button class="save" data-act="recnew">Add a recurring task</button></div>` +
+    (rows || `<div class="note">Nothing recurring here yet.</div>`));
+}
+
+/* Dates here are the user's calendar days, so build them from local parts:
+   toISOString() is already tomorrow after 6pm Central.                      */
+const localYmd = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const niceDate = (y) => new Date(y + "T00:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
+
+/* First date a rule falls on AFTER today. Today itself is skipped because the
+   morning sweep has already run; it would only show up tomorrow, overdue.    */
+function firstDue(rule){
+  const d = new Date(); d.setHours(12,0,0,0);
+  const w = /^weekly:([0-6])$/.exec(rule), m = /^monthly:(\d{1,2})$/.exec(rule);
+  do d.setDate(d.getDate() + 1); while ((w && d.getDay() !== +w[1]) || (m && d.getDate() !== +m[1]));
+  return localYmd(d);
+}
+function recRule(){
+  const k = $("rc-kind").value;
+  return k === "daily" ? "daily" : k === "weekly" ? "weekly:" + $("rc-dow").value : "monthly:" + $("rc-dom").value;
+}
+/* An unchanged schedule keeps its date; a new or changed one is recomputed. */
+function recNext(r){ const rule = recRule(); return r && r.rule === rule ? r.next_due : firstDue(rule); }
+function syncRecForm(){
+  const k = $("rc-kind").value, r = state.recur.find(x => x.id === state.sheet?.id);
+  $("rc-dow-f").hidden = k !== "weekly"; $("rc-dom-f").hidden = k !== "monthly";
+  $("rc-next").textContent = "Next one: " + niceDate(recNext(r));
+}
+
+function sheetRecurEdit(id){
+  const r = id ? state.recur.find(x => x.id === id) : null;
+  state.sheet = { type:"recur", id };
+  const [kind, arg] = (r ? r.rule : "weekly:1").split(":");
+  const opt = (val, cur, label) => `<option value="${val}" ${String(val) === String(cur) ? "selected" : ""}>${label}</option>`;
+  openSheet(`<h3>${r ? "Edit recurring task" : "New recurring task"}</h3>
+    <div class="field"><label for="rc-title">Task</label><input id="rc-title" value="${esc(r ? r.title : "")}" placeholder="Send the weekly invoice" autocomplete="off" /></div>
+    <div class="field"><label for="rc-project">Venture</label><select id="rc-project">${ventureOptions(r ? r.project_id : defaultVenture())}</select></div>
+    <div class="newv" style="margin:0;padding:0;border:none"><div class="two">
+      <div class="field"><label for="rc-kind">Repeats</label><select id="rc-kind">${opt("daily", kind, "Every day")}${opt("weekly", kind, "Every week")}${opt("monthly", kind, "Every month")}</select></div>
+      <div class="field" id="rc-dow-f"><label for="rc-dow">On</label><select id="rc-dow">${DAYS.map((d, i) => opt(i, kind === "weekly" ? arg : 1, d)).join("")}</select></div>
+      <div class="field" id="rc-dom-f"><label for="rc-dom">On day</label><select id="rc-dom">${Array.from({ length: 28 }, (_, i) => opt(i + 1, kind === "monthly" ? arg : 1, i + 1)).join("")}</select></div>
+    </div></div>
+    <div class="note" id="rc-next" style="margin:-2px 0 12px"></div>
+    <div class="field"><label for="rc-pri">Priority</label><select id="rc-pri">${["high","med","low"].map(x => opt(x, r ? r.priority : "med", PRI_LABEL[x])).join("")}</select></div>
+    <div class="field"><label for="rc-note">Note</label><textarea id="rc-note">${esc(r ? r.note || "" : "")}</textarea></div>
+    <div class="actions">
+      <button class="save" data-act="recsave" data-id="${id || ""}">${r ? "Save" : "Add recurring task"}</button>
+      ${r ? `<button class="danger" data-act="recdel" data-id="${id}">Delete</button>` : `<button class="ghost" data-act="recback">Cancel</button>`}
+    </div>`);
+  for (const k of ["rc-kind", "rc-dow", "rc-dom"]) $(k).addEventListener("change", syncRecForm);
+  syncRecForm();
 }
 
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -1209,8 +1297,9 @@ function renderChrome(){
   $("inbox-badge").classList.toggle("zero", sug === 0);
 }
 
+const liveWorkers = () => state.devices.filter(d => d.id !== AGENT_ID && d.last_seen && (Date.now() - new Date(d.last_seen).getTime()) < 120000);
 function renderDevice(){
-  const live = state.devices.filter(d => d.id !== AGENT_ID && d.last_seen && (Date.now() - new Date(d.last_seen).getTime()) < 120000);
+  const live = liveWorkers();
   $("devdot").classList.toggle("up", live.length > 0);
   $("devtext").textContent = live.length ? (live[0].label || live[0].id) : "worker offline";
 }
@@ -1489,11 +1578,65 @@ document.addEventListener("click", async (e) => {
     state.settings[id] = { ...cur, max_tasks: cap };
     return sheetAgent();
   }
+  if (act === "personnew")  return sheetPersonEdit(null);
+  if (act === "personback") return sheetPeople();
+  if (act === "person")     return sheetPersonEdit(id);
+  if (act === "personsave"){
+    const g = (k) => $("pe-" + k).value.trim();
+    const row = { project_id: g("project"), name: g("name"), role: g("role"), org: g("org"), phone: g("phone"), email: g("email"), note: g("note") };
+    if (!row.name) return toast("Give them a name");
+    btn.disabled = true;
+    const q = id ? sb.from("contacts").update(row).eq("id", id) : sb.from("contacts").insert(row);
+    const { data, error } = await q.select().single();
+    btn.disabled = false;
+    if (error) return toast("Could not save: " + error.message);
+    const i = state.contacts.findIndex(x => x.id === data.id);
+    i === -1 ? state.contacts.push(data) : state.contacts[i] = data;
+    sheetPeople(); renderList(); return toast(id ? "Saved" : `${data.name} added`);
+  }
+  if (act === "persondel"){
+    const c = state.contacts.find(x => x.id === id); if (!c) return;
+    if (!confirm(`Delete ${c.name}? Their tasks stay, without the name attached.`)) return;
+    const { error } = await sb.from("contacts").delete().eq("id", id);
+    if (error) return toast("Could not delete: " + error.message);
+    state.contacts = state.contacts.filter(x => x.id !== id);
+    state.tasks.forEach(t => { if (t.contact_id === id) t.contact_id = null; });
+    sheetPeople(); renderList(); return toast("Deleted");
+  }
+  if (act === "recnew")  return sheetRecurEdit(null);
+  if (act === "recback") return sheetRecurring();
+  if (act === "rec")     return sheetRecurEdit(id);
+  if (act === "recsave"){
+    const cur = id ? state.recur.find(x => x.id === id) : null;
+    const row = { project_id: $("rc-project").value, title: $("rc-title").value.trim(), note: $("rc-note").value.trim(),
+      priority: $("rc-pri").value, rule: recRule(), next_due: recNext(cur) };
+    if (!row.title) return toast("Say what the task is");
+    btn.disabled = true;
+    const q = id ? sb.from("recurrences").update(row).eq("id", id)
+                 : sb.from("recurrences").insert({ ...row, active: true, owner: state.uid });
+    const { data, error } = await q.select().single();
+    btn.disabled = false;
+    if (error) return toast("Could not save: " + error.message);
+    const i = state.recur.findIndex(x => x.id === data.id);
+    i === -1 ? state.recur.push(data) : state.recur[i] = data;
+    sheetRecurring(); return toast(id ? "Saved" : `Added — first one ${niceDate(data.next_due)}`);
+  }
+  if (act === "recdel"){
+    const r = state.recur.find(x => x.id === id); if (!r) return;
+    if (!confirm(`Stop repeating "${r.title}"? Tasks already on the board stay.`)) return;
+    const { error } = await sb.from("recurrences").delete().eq("id", id);
+    if (error) return toast("Could not delete: " + error.message);
+    state.recur = state.recur.filter(x => x.id !== id);
+    state.tasks.forEach(t => { if (t.recurrence_id === id) t.recurrence_id = null; });
+    sheetRecurring(); renderList(); return toast("Deleted");
+  }
   if (act === "recon"){
     const r = state.recur.find(x => x.id === id); if (!r) return;
-    r.active = !r.active;
-    const { error } = await sb.from("recurrences").update({ active: r.active }).eq("id", id);
-    if (error){ r.active = !r.active; return toast("Could not save: " + error.message); }
+    const patch = { active: !r.active };
+    if (patch.active && r.next_due < localYmd(new Date())) patch.next_due = firstDue(r.rule);   // no overdue copy after a long pause
+    const { error } = await sb.from("recurrences").update(patch).eq("id", id);
+    if (error) return toast("Could not save: " + error.message);
+    Object.assign(r, patch);
     sheetRecurring(); return toast(r.active ? "Resumed" : "Paused");
   }
 
@@ -1501,7 +1644,7 @@ document.addEventListener("click", async (e) => {
     btn.disabled = true; btn.textContent = "Queued…";
     const { error } = await sb.from("jobs").insert({ kind: "agent.run", project_id: id });
     if (error){ btn.disabled = false; btn.textContent = "Run agent"; return toast("Could not queue: " + error.message); }
-    toast("Queued — the worker picks it up in a second");
+    toast(liveWorkers().length ? "Queued — the worker picks it up in a second" : "Queued, but the worker is offline. It runs when the worker is back.");
     setTimeout(() => { btn.disabled = false; btn.textContent = "Run agent"; }, 4000);
     return;
   }
