@@ -146,6 +146,10 @@ to the bottom: pick a venture, type, **Add**. Its tool row opens **Recurring**,
 **People**, **Agent** (per-venture on/off, cap, focus, add a venture),
 **Data** (import / export) and **Accounts**.
 
+**Recurring** and **People** are edited right there: add, change, pause or delete.
+A recurring task repeats daily, weekly on a day, or monthly on day 1 to 28, and
+lands on the board the morning it is due.
+
 ### Accounts
 Bottom bar → **Accounts**. One row per login across every service — GitHub,
 Supabase, Vercel, Railway, Resend, Stripe, eBay, domains, API keys — grouped by
