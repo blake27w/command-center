@@ -22,7 +22,7 @@
 //   SUPABASE_URL         — project URL
 //   SUPABASE_SERVICE_KEY — service_role key (NEVER ship to the client)
 //   OWNER_USER_ID        — the auth.users id of the workspace owner
-//   AGENT_MODEL          — optional; default claude-sonnet-4-6
+//   AGENT_MODEL          — optional; default claude-sonnet-5-6
 
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
@@ -38,7 +38,7 @@ const {
   AGENT_MODEL,
 } = process.env;
 
-const MODEL = AGENT_MODEL || 'claude-sonnet-4-6';
+const MODEL = AGENT_MODEL || 'claude-sonnet-5-6';
 
 // ---- args ------------------------------------------------------------------
 const argv = process.argv.slice(2);
@@ -210,19 +210,19 @@ function failureReason(text) {
   return 'error';
 }
 
+// Throws on anything that is not a JSON array. `[]` is a real answer ("nothing
+// worth adding"); an unreadable reply is a failure and must count as one.
 function parseProposals(raw) {
-  if (!raw) return [];
+  if (!raw) throw new Error('model returned no text');
   let text = raw.trim();
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   const start = text.indexOf('['), end = text.lastIndexOf(']');
   if (start !== -1 && end !== -1 && end > start) text = text.slice(start, end + 1);
-  try {
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    console.error(`  ! could not parse model output: ${e.message}`);
-    return [];
-  }
+  let parsed;
+  try { parsed = JSON.parse(text); }
+  catch (e) { throw new Error(`could not parse model output: ${e.message}`); }
+  if (!Array.isArray(parsed)) throw new Error('model output was not a JSON array');
+  return parsed;
 }
 
 const VALID_PRIORITY = new Set(['high', 'med', 'low']);
@@ -268,10 +268,13 @@ Today is ${today}. Propose up to ${cap} task(s) now as a JSON array.`;
 
   const resp = await anthropic.messages.create({
     model: MODEL,
-    max_tokens: 1024,
+    max_tokens: 16000,   // a ceiling, not a target: the model's thinking counts against it
     system: sys,
     messages: [{ role: 'user', content: user }],
   });
+
+  if (resp.stop_reason === 'max_tokens') throw new Error('model reply was cut off at max_tokens');
+  if (resp.stop_reason === 'refusal')    throw new Error('model declined the request');
 
   return parseProposals(
     (resp.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n')

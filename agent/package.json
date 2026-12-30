@@ -6,7 +6,8 @@
   "description": "Daily task agent for Command Center — proposes tasks per venture into the Supabase review queue.",
   "main": "run.js",
   "scripts": {
-    "start": "node run.js"
+    "start": "node run.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.40.0",
