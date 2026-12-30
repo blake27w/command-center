@@ -5,10 +5,25 @@ on:
     - cron: '0 11 * * *'   # ~6:00 AM Central (11:00 UTC)
   workflow_dispatch: {}     # allow manual runs from the Actions tab
 
+permissions:
+  contents: read
+  actions: write            # only for the keepalive step below
+
 jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      # GitHub switches off scheduled workflows in a public repo after 60 days
+      # without repo activity. That killed this agent from 2026-08-19 to late
+      # December. Re-enabling through the API restarts the clock, so every run
+      # buys the next 60 days. First, and allowed to fail: a keepalive hiccup
+      # must not cost a day's suggestions, nor a broken agent its keepalive.
+      - name: Keep the schedule alive
+        continue-on-error: true
+        run: gh workflow enable agent.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO:  ${{ github.repository }}
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

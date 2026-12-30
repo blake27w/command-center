@@ -180,6 +180,36 @@ async function existingTitlesFor(projectId) {
   return (data || []).map((r) => r.title);
 }
 
+// Leave a heartbeat the app can read. The agent has died silently twice (an
+// empty credit balance, then GitHub disabling the schedule), and both times the
+// app kept saying "Inbox zero". It is a row in `devices`, which signed-in
+// members can already read, so this needs no migration. Whole-workspace runs
+// only: "Run agent" on one venture says nothing about the daily schedule.
+const HEALTH_ID = 'daily-agent';
+async function reportHealth({ status, inserted = 0, errored = 0, ventures = 0, reason = '' }) {
+  if (DRY_RUN || ONLY_PROJECT || RECURRENCES_ONLY) return;
+  try {
+    const { data: prev } = await supabase.from('devices').select('meta').eq('id', HEALTH_ID).maybeSingle();
+    const now = new Date().toISOString();
+    const { error } = await supabase.from('devices').upsert({
+      id: HEALTH_ID, label: 'Daily agent', last_seen: now,
+      meta: { status, inserted, errored, ventures, reason,
+              last_ok: status === 'failed' ? prev?.meta?.last_ok ?? null : now },
+    });
+    if (error) console.error(`  ! could not record agent health: ${error.message}`);
+  } catch (e) {
+    console.error(`  ! could not record agent health: ${e.message}`);
+  }
+}
+
+// `devices` is readable by every member, so store a category, never raw errors.
+function failureReason(text) {
+  if (/credit balance/i.test(text)) return 'credits';
+  if (/api[_ ]?key|authentication|401/i.test(text)) return 'api_key';
+  if (/not_found_error|model:/i.test(text)) return 'model';
+  return 'error';
+}
+
 function parseProposals(raw) {
   if (!raw) return [];
   let text = raw.trim();
@@ -312,7 +342,7 @@ async function main() {
       }
 
       const { error } = await supabase.from('tasks').insert(rows);
-      if (error) { console.error(`  ${profile.name}: insert failed — ${error.message}`); continue; }
+      if (error) throw new Error(`insert failed — ${error.message}`);
 
       totalInserted += rows.length;
       console.log(`  ${profile.name} (focus: ${profile.focusSource}): +${rows.length} suggested → ${rows.map((r) => r.title).join(' | ')}`);
@@ -353,7 +383,14 @@ async function main() {
   // A PARTIAL failure is tolerable and only warns: one venture erroring should
   // not throw away the other seven's suggestions. TOTAL failure is different —
   // it means the agent is dead, and it should look dead.
-  if (enabled.length > 0 && errored === enabled.length) {
+  const failed = enabled.length > 0 && errored === enabled.length;
+  await reportHealth({
+    status: failed ? 'failed' : errored ? 'partial' : 'ok',
+    inserted: totalInserted, errored, ventures: enabled.length,
+    reason: errored ? failureReason(failures.join(' ')) : '',
+  });
+
+  if (failed) {
     console.error('');
     console.error(`FAILED: all ${errored} venture(s) errored. Nothing was written.`);
     for (const f of failures.slice(0, 3)) console.error(`  - ${f}`);
@@ -375,4 +412,8 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error('Fatal:', e); process.exit(1); });
+main().catch(async (e) => {
+  console.error('Fatal:', e);
+  await reportHealth({ status: 'failed', reason: failureReason(String(e?.message || e)) });
+  process.exit(1);
+});
