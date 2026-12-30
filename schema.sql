@@ -87,7 +87,10 @@ insert into projects (id, name, color, tag, sort) values
   ('rackpay', 'Rack Pay',                 '#2F6B63', '', 7),
   ('mdvalve', 'M&D Valve Co.',            '#5A4A3A', '', 8),
   ('magnolia','Magnolia Shed Co. website','#2E5E3E', '', 9),
-  ('cue',     'The Cue Registry',         '#B8891F', '', 10)
+  ('cue',     'The Cue Registry',         '#B8891F', '', 10),
+  ('crypto',  'Crypto Dashboard',         '#35618E', '', 11),
+  ('lean',    'Lean Athlete Blueprint',   '#A3476B', '', 12),
+  ('van',     'Van Build',                '#7A6A2F', '', 13)
 on conflict (id) do update
   set name = excluded.name, color = excluded.color, tag = excluded.tag, sort = excluded.sort;
 

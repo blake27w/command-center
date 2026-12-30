@@ -311,6 +311,51 @@ bare layout for /admin. Do NOT invent facts about the business — anything not
 confirmed by the client is a TODO, not a task to write copy for. Do NOT
 propose redesign work; the design is done and approved.`,
   },
+  {
+    id: 'crypto',
+    name: 'Crypto Dashboard',
+    signalAware: false,
+    maxTasks: 1,
+    focus: `A crypto watchlist and research dashboard (repo crypto-dashboard, single
+HTML file on GitHub Pages) covering 23 assets, shared with friends. It is live;
+the recurring work is the "crypto update": refresh prices, the market banner and
+each coin's catalysts, tokenomics and risks, then update the research date.
+
+Propose upkeep: refreshing stale research, checking that a catalyst or unlock
+date has not passed, fixing broken data feeds. Tasks are about the dashboard's
+accuracy. NEVER propose buying, selling, sizing or holding any asset. An empty
+day is the normal answer here.`,
+  },
+  {
+    id: 'lean',
+    name: 'Lean Athlete Blueprint',
+    signalAware: false,
+    maxTasks: 1,
+    focus: `A single-file fitness web app (training, meals, shopping, history) that
+installs to the phone. Features are largely built. As of the last build session
+it was NOT deployed, and that is the blocker: until it has one permanent URL,
+saved data is lost between versions.
+
+Propose software tasks only, in this order: (1) deploy it to GitHub Pages and
+install from that URL; (2) finish cloud sync by running the Supabase table
+setup; (3) test export/import backup. Skip any the note or finished tasks show
+as done. Do NOT propose training, diet or supplement advice.`,
+  },
+  {
+    id: 'van',
+    name: 'Van Build',
+    signalAware: false,
+    maxTasks: 1,
+    focus: `A personal project, not a business: a camper van for travel. Two open
+paths: buy an already-built van if a good one turns up, or convert one. The
+working plan is a Ford Transit 148" extended high-roof. A build plan, a parts
+shopping list and a 3D layout already exist.
+
+The van comes first: until the note says one is bought, propose only tasks that
+help find, inspect, price, title or insure a van, or that settle build-versus-
+buy. Do NOT propose ordering parts or build work before then. An empty day is
+fine.`,
+  },
 ];
 
 export default profiles;

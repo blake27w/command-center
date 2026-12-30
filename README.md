@@ -11,7 +11,8 @@ The ventures: **Pool Room Pro**, **Vantyx**, **Rack Pay**, **Alpha Radar**,
 **Edge Tracker**, **Scout**, **Landscape & Junk Removal**, **Three Chord Bourbon**,
 **M&D Valve Co.** (client work for Marty: Closure Radar + the Industrial 209
 catalog site), **Magnolia Shed Co. website** (client work for Bill), **The Cue Registry** (pool cue makers, comps
-and valuations).
+and valuations), **Crypto Dashboard**, **Lean Athlete Blueprint**, **Van Build**
+(personal).
 
 Some ventures carry more than one build. Vantyx covers the consulting pipeline,
 the practice dashboard, the FieldBook client build, and the property-services
@@ -51,6 +52,7 @@ changes.
 | `009_account_tasks.sql` | accounts **raise tasks**: a renewal within 14 days or a to-cancel status becomes a task, once per account per date; workspace owners can see venture-less (shared) tasks |
 | `010_target_activity.sql` | target changes (created, moved, retired) show in the activity feed and digest |
 | `011_cue_registry.sql` | The Cue Registry venture, with targets |
+| `012_remaining_projects.sql` | Crypto Dashboard, Lean Athlete Blueprint and Van Build, one suggestion a day each |
 
 Every migration is safe to re-run. Read the header of 002 before running it:
 it bootstraps membership for whoever already has an account.
@@ -189,7 +191,7 @@ Bottom bar → **Data** → paste a JSON array:
 
 Each item needs `project_id` and `title` (`priority`/`note` optional). They import
 as active to-dos (`source = claude`). Valid `project_id`s:
-`alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia, cue`.
+`alpha, vantyx, land, tcb, edge, pool, scout, rackpay, mdvalve, magnolia, cue, crypto, lean, van`.
 
 ### Export backup
 Bottom bar → **Data** → **Download backup** saves a JSON snapshot of every
@@ -221,7 +223,8 @@ targets honest is how you steer the agent without touching git.
 Each venture's daily cap is its `maxTasks` in `agent/profiles.js`, weighted by
 what's actually moving: **Pool Room Pro 4**, **Vantyx 4**, **Rack Pay 3**,
 **Alpha Radar 3**, **M&D Valve 3**, **The Cue Registry 3**, and 2 each for Edge Tracker, Scout,
-Landscape, Three Chord Bourbon, and Magnolia Shed — 30/day at the ceiling, well
+Landscape, Three Chord Bourbon, and Magnolia Shed, and 1 each
+for Crypto Dashboard, Lean Athlete Blueprint, and Van Build — 33/day at the ceiling, well
 under it in practice. The per-venture cap is editable in the app
 (`venture_settings`); the number in `profiles.js` is only the fallback. If the Inbox
 starts feeling like noise, lower the caps before you lower the standards.
@@ -237,7 +240,7 @@ disables schedules in public repos after 60 days without activity.
 ---
 
 ## Verifying it works
-- [ ] Schema applied; eleven projects seeded; Realtime on `tasks`.
+- [ ] Schema applied; fourteen projects seeded; Realtime on `tasks`.
 - [ ] App signs in via magic link; session persists on each device.
 - [ ] A change on the phone appears on the Mac within ~2s, no refresh.
 - [ ] Focus / By project / All open / Inbox all work; suggested tasks only show
